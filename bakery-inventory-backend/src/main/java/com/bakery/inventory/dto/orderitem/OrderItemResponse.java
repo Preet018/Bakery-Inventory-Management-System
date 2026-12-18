@@ -11,6 +11,7 @@ import java.math.BigDecimal;
 public class OrderItemResponse {
     private Integer id;
     private Integer productId;
+    private String productName;
     private Integer quantity;
     private BigDecimal unitPrice;
     private BigDecimal subtotal;

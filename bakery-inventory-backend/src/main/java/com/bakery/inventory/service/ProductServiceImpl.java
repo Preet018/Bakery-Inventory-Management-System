@@ -20,6 +20,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -107,13 +108,7 @@ public class ProductServiceImpl implements ProductService {
 
     @Override
     public List<ProductResponse> getAllProducts() {
-        List<Product> products = productRepository.findAll();
-
-        Map<Integer, Integer> held = stockHolds.heldByProduct(products.stream().map(Product::getId).toList());
-
-        return products.stream()
-                .map(product -> mapToResponse(product, held.getOrDefault(product.getId(), 0)))
-                .toList();
+        return mapToResponses(productRepository.findAll());
     }
 
     @Override
@@ -297,34 +292,52 @@ public class ProductServiceImpl implements ProductService {
     }
 
     private ProductResponse mapToResponse(Product product) {
-        return mapToResponse(product, stockHolds.held(product.getId()));
+        return mapToResponses(List.of(product)).getFirst();
     }
 
-    private ProductResponse mapToResponse(Product product, int held) {
-        List<ProductImageResponse> images = productImageRepository
-                        .findByProductId(
-                                product.getId()
-                        )
-                        .stream()
-                        .map(this::mapToImageResponse)
-                        .toList();
+    /** Three extra queries for any number of products: their images, inventory rows and stock holds. */
+    private List<ProductResponse> mapToResponses(List<Product> products) {
+        if (products.isEmpty()) {
+            return List.of();
+        }
 
-        // Units customers can still buy: stock minus what unpaid orders hold.
-        Integer availableQuantity = inventoryRepository.findByProductId(product.getId())
-                .map(inv -> StockHolds.available(inv, held))
-                .orElse(0);
+        List<Integer> productIds = products.stream().map(Product::getId).toList();
 
-        return new ProductResponse(
-                product.getId(),
-                product.getName(),
-                product.getDescription(),
-                product.getPrice(),
-                product.getCategory().getId(),
-                product.getSupplier().getId(),
-                product.getIsActive(),
-                images,
-                availableQuantity
-        );
+        Map<Integer, List<ProductImageResponse>> images = productImageRepository.findByProductIdInOrderByIdAsc(productIds)
+                .stream()
+                .collect(Collectors.groupingBy(
+                        image -> image.getProduct().getId(),
+                        Collectors.mapping(this::mapToImageResponse, Collectors.toList())
+                ));
+
+        Map<Integer, Inventory> inventories = inventoryRepository.findByProductIdIn(productIds)
+                .stream()
+                .collect(Collectors.toMap(inventory -> inventory.getProduct().getId(), inventory -> inventory));
+
+        Map<Integer, Integer> held = stockHolds.heldByProduct(productIds);
+
+        return products.stream()
+                .map(product -> {
+                    Inventory inventory = inventories.get(product.getId());
+
+                    // Units customers can still buy: stock minus what unpaid orders hold.
+                    int availableQuantity = inventory == null
+                            ? 0
+                            : StockHolds.available(inventory, held.getOrDefault(product.getId(), 0));
+
+                    return new ProductResponse(
+                            product.getId(),
+                            product.getName(),
+                            product.getDescription(),
+                            product.getPrice(),
+                            product.getCategory().getId(),
+                            product.getSupplier().getId(),
+                            product.getIsActive(),
+                            images.getOrDefault(product.getId(), List.of()),
+                            availableQuantity
+                    );
+                })
+                .toList();
     }
 
     private void cleanupStoredImages(List<String> imagePaths) {

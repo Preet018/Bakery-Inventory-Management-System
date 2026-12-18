@@ -14,6 +14,9 @@ import java.util.List;
 public interface OrderItemRepository extends JpaRepository<OrderItem, Integer> {
     List<OrderItem> findByOrderId(Integer orderId);
 
+    @Query("SELECT oi FROM OrderItem oi JOIN FETCH oi.product WHERE oi.order.id IN :orderIds")
+    List<OrderItem> findWithProductByOrderIdIn(@Param("orderIds") Collection<Integer> orderIds);
+
     /** Units of each product held by unpaid orders that have not expired yet. */
     @Query("""
             SELECT oi.product.id AS productId, SUM(oi.quantity) AS quantity

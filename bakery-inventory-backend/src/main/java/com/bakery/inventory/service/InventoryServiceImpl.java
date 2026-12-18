@@ -21,7 +21,6 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.function.Predicate;
 
 @Service
 @RequiredArgsConstructor
@@ -41,7 +40,7 @@ public class InventoryServiceImpl implements InventoryService {
 
     @Override
     public List<InventoryResponse> getAllInventory() {
-        return mapAll(inventory -> true);
+        return mapAll(inventoryRepository.findAll());
     }
 
     @Override
@@ -103,12 +102,12 @@ public class InventoryServiceImpl implements InventoryService {
 
     @Override
     public List<InventoryResponse> getLowStockProducts() {
-        return mapAll(InventoryResponse::getLowStock);
+        return mapAll(inventoryRepository.findLowStock(LocalDateTime.now()));
     }
 
     @Override
     public List<InventoryResponse> getOutOfStockProducts() {
-        return mapAll(response -> response.getAvailableQuantity() == 0);
+        return mapAll(inventoryRepository.findOutOfStock(LocalDateTime.now()));
     }
 
     @Override
@@ -240,16 +239,13 @@ public class InventoryServiceImpl implements InventoryService {
                 );
     }
 
-    private List<InventoryResponse> mapAll(Predicate<InventoryResponse> filter) {
-        List<Inventory> inventories = inventoryRepository.findAll();
-
+    private List<InventoryResponse> mapAll(List<Inventory> inventories) {
         Map<Integer, Integer> held = stockHolds.heldByProduct(
                 inventories.stream().map(inventory -> inventory.getProduct().getId()).toList()
         );
 
         return inventories.stream()
                 .map(inventory -> mapToResponse(inventory, held.getOrDefault(inventory.getProduct().getId(), 0)))
-                .filter(filter)
                 .toList();
     }
 

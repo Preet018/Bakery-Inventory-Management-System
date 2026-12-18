@@ -5,7 +5,7 @@ import com.bakery.inventory.entity.UserAccount;
 import com.bakery.inventory.exception.BusinessRuleException;
 import com.bakery.inventory.exception.ResourceNotFoundException;
 import com.bakery.inventory.repository.UserAccountRepository;
-import jakarta.transaction.Transactional;
+import org.springframework.transaction.annotation.Transactional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -38,6 +38,7 @@ public class UserAccountServiceImpl implements UserAccountService {
         }
 
         @Override
+        @Transactional(readOnly = true)
         public UserAccountResponse getUserById(Integer id) {
                 UserAccount user = userAccountRepository.findById(id)
                                 .orElseThrow(() -> new ResourceNotFoundException(
@@ -47,6 +48,7 @@ public class UserAccountServiceImpl implements UserAccountService {
         }
 
         @Override
+        @Transactional
         public UserAccountResponse updateUser(Integer id, UserAccountUpdateRequest request) {
                 UserAccount user = userAccountRepository.findById(id)
                                 .orElseThrow(() -> new ResourceNotFoundException(

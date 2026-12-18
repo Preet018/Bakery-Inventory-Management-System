@@ -57,6 +57,8 @@ public class StockTransactionServiceImpl implements StockTransactionService {
         return new StockTransactionResponse(
                 transaction.getId(),
                 transaction.getInventory().getId(),
+                transaction.getInventory().getProduct().getId(),
+                transaction.getInventory().getProduct().getName(),
                 transaction.getOrder() != null ? transaction.getOrder().getId() : null,
                 transaction.getType(),
                 transaction.getQuantity(),

@@ -24,6 +24,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -189,10 +190,7 @@ public class CustomerOrderServiceImpl implements CustomerOrderService {
         @Override
         @Transactional(readOnly = true)
         public List<CustomerOrderResponse> getAllOrders() {
-                return customerOrderRepository.findAll()
-                                .stream()
-                                .map(this::mapToResponse)
-                                .toList();
+                return mapToResponses(customerOrderRepository.findAllWithUserAndPayment());
         }
 
         @Override
@@ -230,17 +228,10 @@ public class CustomerOrderServiceImpl implements CustomerOrderService {
                                         )
                                 );
 
-                return customerOrderRepository.findByUserId(userId)
-                                .stream()
-                                .filter(order -> {
-                                    // CHANGE: Only filter out uncompleted PENDING_PAYMENT sessions for customer; CANCELLED orders remain visible in history
-                                    if (!"ADMIN".equals(requestingRole) && !"INVENTORY_MANAGER".equals(requestingRole)) {
-                                        return order.getOrderStatus() != OrderStatus.PENDING_PAYMENT;
-                                    }
-                                    return true;
-                                })
-                                .map(this::mapToResponse)
-                                .toList();
+                // Customers don't see their unfinished checkouts; staff see everything. Cancelled orders stay in history.
+                boolean includeUnpaid = "ADMIN".equals(requestingRole) || "INVENTORY_MANAGER".equals(requestingRole);
+
+                return mapToResponses(customerOrderRepository.findByUserIdWithUserAndPayment(userId, includeUnpaid));
         }
 
         @Override
@@ -347,103 +338,87 @@ public class CustomerOrderServiceImpl implements CustomerOrderService {
         }
 
         private CustomerOrderResponse mapToResponse(CustomerOrder order) {
-                Payment payment = order.getPayment();
+                return mapToResponses(List.of(order)).getFirst();
+        }
 
-                List<OrderItemResponse> itemResponses = orderItemRepository.findByOrderId(order.getId())
-                                .stream()
-                                .map(this::mapOrderItemToResponse)
+        // The createOrder path passes its own payment response because it carries the Razorpay key id.
+        private CustomerOrderResponse mapToResponse(CustomerOrder order, PaymentResponse paymentResponse) {
+                return toResponse(order, paymentResponse, itemsByOrder(List.of(order)).getOrDefault(order.getId(), List.of()));
+        }
+
+        /** Maps orders with one extra query for all their items (and product names), whatever the number of orders. */
+        private List<CustomerOrderResponse> mapToResponses(List<CustomerOrder> orders) {
+                if (orders.isEmpty()) {
+                        return List.of();
+                }
+
+                Map<Integer, List<OrderItemResponse>> items = itemsByOrder(orders);
+
+                return orders.stream()
+                                .map(order -> toResponse(order, toPaymentResponse(order.getPayment()), items.getOrDefault(order.getId(), List.of())))
                                 .toList();
+        }
 
-            PaymentResponse paymentResponse = null;
+        private Map<Integer, List<OrderItemResponse>> itemsByOrder(List<CustomerOrder> orders) {
+                return orderItemRepository.findWithProductByOrderIdIn(orders.stream().map(CustomerOrder::getId).toList())
+                                .stream()
+                                .collect(Collectors.groupingBy(
+                                                item -> item.getOrder().getId(),
+                                                Collectors.mapping(this::mapOrderItemToResponse, Collectors.toList())
+                                ));
+        }
 
-            if (payment != null) {
-                paymentResponse = new PaymentResponse(
-                        payment.getId(),
-                        payment.getOrder().getId(),
-                        payment.getPaymentMethod(),
-                        payment.getPaymentStatus(),
-                        payment.getProvider(),
-                        payment.getProviderOrderId(),
-                        payment.getProviderPaymentId(),
-                        null,
-                        payment.getAmount(),
-                        payment.getCurrency(),
-                        payment.getCreatedAt(),
-                        payment.getUpdatedAt()
-                );
-            }
+        private PaymentResponse toPaymentResponse(Payment payment) {
+                if (payment == null) {
+                        return null;
+                }
 
-
-            return new CustomerOrderResponse(
-                        order.getId(),
-                        order.getUser().getId(),
-                        order.getUser() != null ? order.getUser().getUsername() : null,
-                        order.getContact(),
-                        order.getTotalAmount(),
-
-                        order.getSavedAddress() != null ? order.getSavedAddress().getId() : null,
-
-                        order.getDeliveryAddress(),
-                        order.getDeliveryLandmark(),
-                        order.getDeliveryCity(),
-                        order.getDeliveryState(),
-                        order.getDeliveryPostalCode(),
-                        order.getDeliveryLatitude(),
-                        order.getDeliveryLongitude(),
-
-                        order.getDeliveryPlaceId(),
-
-                        order.getOrderStatus(),
-                        order.getCreatedAt(),
-                        order.getUpdatedAt(),
-                        itemResponses,
-                        paymentResponse,
-                        order.getExpiresAt()
+                return new PaymentResponse(
+                                payment.getId(),
+                                payment.getOrder().getId(),
+                                payment.getPaymentMethod(),
+                                payment.getPaymentStatus(),
+                                payment.getProvider(),
+                                payment.getProviderOrderId(),
+                                payment.getProviderPaymentId(),
+                                null,
+                                payment.getAmount(),
+                                payment.getCurrency(),
+                                payment.getCreatedAt(),
+                                payment.getUpdatedAt()
                 );
         }
 
-        private CustomerOrderResponse mapToResponse(CustomerOrder order, PaymentResponse paymentResponse) {
-            List<OrderItemResponse> itemResponses =
-                    orderItemRepository.findByOrderId(order.getId())
-                            .stream()
-                            .map(this::mapOrderItemToResponse)
-                            .toList();
-
-            return new CustomerOrderResponse(
-                    order.getId(),
-                    order.getUser().getId(),
-                    order.getUser() != null ? order.getUser().getUsername() : null,
-                    order.getContact(),
-                    order.getTotalAmount(),
-
-                    order.getSavedAddress() != null ? order.getSavedAddress().getId() : null,
-
-                    order.getDeliveryAddress(),
-                    order.getDeliveryLandmark(),
-                    order.getDeliveryCity(),
-                    order.getDeliveryState(),
-                    order.getDeliveryPostalCode(),
-
-                    order.getDeliveryLatitude(),
-                    order.getDeliveryLongitude(),
-
-                    order.getDeliveryPlaceId(),
-
-                    order.getOrderStatus(),
-                    order.getCreatedAt(),
-                    order.getUpdatedAt(),
-
-                    itemResponses,
-
-                    paymentResponse,
-                    order.getExpiresAt()
-            );
+        private CustomerOrderResponse toResponse(CustomerOrder order, PaymentResponse paymentResponse, List<OrderItemResponse> items) {
+                return new CustomerOrderResponse(
+                                order.getId(),
+                                order.getUser().getId(),
+                                order.getUser().getUsername(),
+                                order.getContact(),
+                                order.getTotalAmount(),
+                                order.getSavedAddress() != null ? order.getSavedAddress().getId() : null,
+                                order.getDeliveryAddress(),
+                                order.getDeliveryLandmark(),
+                                order.getDeliveryCity(),
+                                order.getDeliveryState(),
+                                order.getDeliveryPostalCode(),
+                                order.getDeliveryLatitude(),
+                                order.getDeliveryLongitude(),
+                                order.getDeliveryPlaceId(),
+                                order.getOrderStatus(),
+                                order.getCreatedAt(),
+                                order.getUpdatedAt(),
+                                items,
+                                paymentResponse,
+                                order.getExpiresAt()
+                );
         }
 
         private OrderItemResponse mapOrderItemToResponse(OrderItem orderItem) {
                 return new OrderItemResponse(
                                 orderItem.getId(),
                                 orderItem.getProduct().getId(),
+                                orderItem.getProduct().getName(),
                                 orderItem.getQuantity(),
                                 orderItem.getUnitPrice(),
                                 orderItem.getSubtotal()

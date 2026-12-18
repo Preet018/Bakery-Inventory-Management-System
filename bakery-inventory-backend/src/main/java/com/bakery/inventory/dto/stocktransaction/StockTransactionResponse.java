@@ -12,6 +12,8 @@ import java.time.LocalDateTime;
 public class StockTransactionResponse {
     private Integer id;
     private Integer inventoryId;
+    private Integer productId;
+    private String productName;
     private Integer orderId;
     private StockTransactionType type;
     private Integer quantity;

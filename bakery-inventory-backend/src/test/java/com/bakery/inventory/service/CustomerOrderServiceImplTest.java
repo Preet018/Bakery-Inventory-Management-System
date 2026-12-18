@@ -313,7 +313,7 @@ class CustomerOrderServiceImplTest {
                 eq(new BigDecimal("500.00"))
         )).thenReturn(null);
 
-        when(orderItemRepository.findByOrderId(500))
+        when(orderItemRepository.findWithProductByOrderIdIn(List.of(500)))
                 .thenReturn(List.of());
 
         CustomerOrderResponse response =
@@ -435,7 +435,7 @@ class CustomerOrderServiceImplTest {
         );
 
         verify(orderItemRepository, never())
-                .findByOrderId(any());
+                .findWithProductByOrderIdIn(any());
     }
 
     @Test

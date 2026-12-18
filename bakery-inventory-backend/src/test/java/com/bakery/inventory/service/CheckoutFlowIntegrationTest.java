@@ -1,12 +1,7 @@
 package com.bakery.inventory.service;
 
-import com.bakery.inventory.dto.customerorder.CustomerOrderCreateRequest;
+import com.bakery.inventory.TestFixtures;
 import com.bakery.inventory.dto.customerorder.CustomerOrderResponse;
-import com.bakery.inventory.dto.orderitem.OrderItemRequest;
-import com.bakery.inventory.dto.payment.PaymentGatewayOrder;
-import com.bakery.inventory.dto.payment.PaymentGatewayRefund;
-import com.bakery.inventory.dto.payment.PaymentGatewayVerification;
-import com.bakery.inventory.dto.payment.PaymentVerificationRequest;
 import com.bakery.inventory.entity.*;
 import com.bakery.inventory.exception.InsufficientStockException;
 import com.bakery.inventory.exception.PaymentRefundRequiredException;
@@ -19,16 +14,13 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.UUID;
 import java.util.concurrent.*;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.*;
 
 /**
@@ -42,102 +34,33 @@ class CheckoutFlowIntegrationTest {
     @MockitoBean
     private PaymentGateway paymentGateway;
 
+    @Autowired private TestFixtures fixtures;
     @Autowired private CustomerOrderService customerOrderService;
-    @Autowired private PaymentService paymentService;
     @Autowired private InventoryService inventoryService;
-    @Autowired private UserAccountRepository userAccountRepository;
-    @Autowired private RoleRepository roleRepository;
-    @Autowired private SavedAddressRepository savedAddressRepository;
-    @Autowired private CategoryRepository categoryRepository;
-    @Autowired private SupplierRepository supplierRepository;
-    @Autowired private ProductRepository productRepository;
     @Autowired private InventoryRepository inventoryRepository;
     @Autowired private CustomerOrderRepository customerOrderRepository;
     @Autowired private PaymentRepository paymentRepository;
     @Autowired private StockTransactionRepository stockTransactionRepository;
     @Autowired private JdbcTemplate jdbcTemplate;
 
-    private UserAccount customer;
-    private SavedAddress address;
+    private TestFixtures.Customer customer;
 
     @BeforeEach
     void setUp() {
-        when(paymentGateway.createOrder(anyInt(), any(), any()))
-                .thenAnswer(call -> new PaymentGatewayOrder("order_rzp_" + call.getArgument(0), "rzp_test_key"));
-        when(paymentGateway.verifyPayment(any(), any(), any(), any(), any()))
-                .thenAnswer(call -> new PaymentGatewayVerification(call.getArgument(1), true));
-        when(paymentGateway.initiateRefund(any(), any(), any(), any(), any()))
-                .thenReturn(new PaymentGatewayRefund("rfnd_test", "processed", true));
-
-        String unique = UUID.randomUUID().toString().substring(0, 8);
-
-        customer = new UserAccount();
-        customer.setUsername("it_" + unique);
-        customer.setEmail("it_" + unique + "@example.com");
-        customer.setPasswordHash("not-used");
-        customer.setEmailVerified(true);
-        customer.setActive(true);
-        customer.setRole(roleRepository.findByName("CUSTOMER").orElseThrow());
-        customer = userAccountRepository.save(customer);
-
-        address = new SavedAddress();
-        address.setUser(customer);
-        address.setLabel("Home");
-        address.setAddressLine("1 Test Street");
-        address.setCity("Bengaluru");
-        address.setState("Karnataka");
-        address.setPostalCode("560001");
-        address.setLatitude(new BigDecimal("12.97189100"));
-        address.setLongitude(new BigDecimal("77.64115100"));
-        address.setIsDefault(true);
-        address = savedAddressRepository.save(address);
+        TestFixtures.acceptAllPayments(paymentGateway);
+        customer = fixtures.customer();
     }
 
     private Product productWithStock(int quantity) {
-        String unique = UUID.randomUUID().toString().substring(0, 8);
-
-        Category category = new Category();
-        category.setName("it-cat-" + unique);
-        category = categoryRepository.save(category);
-
-        Supplier supplier = new Supplier();
-        supplier.setName("it-supplier-" + unique);
-        supplier.setIsActive(true);
-        supplier = supplierRepository.save(supplier);
-
-        Product product = new Product();
-        product.setName("it-product-" + unique);
-        product.setPrice(new BigDecimal("100.00"));
-        product.setCategory(category);
-        product.setSupplier(supplier);
-        product.setIsActive(true);
-        product = productRepository.save(product);
-
-        Inventory inventory = new Inventory();
-        inventory.setProduct(product);
-        inventory.setQuantity(quantity);
-        inventory.setMinimumStock(0);
-        inventoryRepository.save(inventory);
-
-        return product;
+        return fixtures.productWithStock(quantity);
     }
 
     private CustomerOrderResponse order(Product product, int quantity) {
-        return customerOrderService.createOrder(customer.getId(), new CustomerOrderCreateRequest(
-                "9876543210",
-                address.getId(),
-                PaymentMethod.CREDIT_CARD,
-                List.of(new OrderItemRequest(product.getId(), quantity))
-        ));
+        return fixtures.order(customer, product, quantity);
     }
 
     private void pay(CustomerOrderResponse order) {
-        paymentService.verifyAndConfirmPayment(
-                order.getPayment().getId(),
-                new PaymentVerificationRequest("pay_" + order.getId(), order.getPayment().getProviderOrderId(), "sig"),
-                customer.getId(),
-                "CUSTOMER"
-        );
+        fixtures.pay(customer, order);
     }
 
     private int stock(Product product) {
@@ -233,7 +156,7 @@ class CheckoutFlowIntegrationTest {
         pay(paid);
         assertEquals(1, stock(product));
 
-        customerOrderService.cancelOrder(paid.getId(), customer.getId(), "CUSTOMER");
+        customerOrderService.cancelOrder(paid.getId(), customer.user().getId(), "CUSTOMER");
 
         assertEquals(3, stock(product));
         assertEquals(PaymentStatus.REFUNDED, paymentRepository.findByOrderId(paid.getId()).orElseThrow().getPaymentStatus());

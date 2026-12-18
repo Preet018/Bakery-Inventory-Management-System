@@ -16,5 +16,10 @@ public interface UserAccountRepository extends JpaRepository<UserAccount, Intege
     @EntityGraph(attributePaths = {"role"})
     Optional<UserAccount> findByEmail(String email);
 
+    @Override
+    @EntityGraph(attributePaths = {"role"})
+    List<UserAccount> findAll();
+
+    @EntityGraph(attributePaths = {"role"})
     List<UserAccount> findAllByRole_Name(String roleName);
 }

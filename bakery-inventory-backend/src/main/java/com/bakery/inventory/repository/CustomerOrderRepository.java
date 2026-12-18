@@ -13,7 +13,26 @@ import java.util.Optional;
 
 @Repository
 public interface CustomerOrderRepository extends JpaRepository<CustomerOrder, Integer> {
-    List<CustomerOrder> findByUserId(Integer userId);
+    // Fetch-joining the payment matters: as the inverse side of a one-to-one it would otherwise be loaded one query per order.
+    @Query("""
+            SELECT o
+            FROM CustomerOrder o
+            JOIN FETCH o.user
+            LEFT JOIN FETCH o.payment
+            ORDER BY o.createdAt DESC
+            """)
+    List<CustomerOrder> findAllWithUserAndPayment();
+
+    @Query("""
+            SELECT o
+            FROM CustomerOrder o
+            JOIN FETCH o.user
+            LEFT JOIN FETCH o.payment
+            WHERE o.user.id = :userId
+              AND (:includeUnpaid = true OR o.orderStatus <> com.bakery.inventory.entity.OrderStatus.PENDING_PAYMENT)
+            ORDER BY o.createdAt DESC
+            """)
+    List<CustomerOrder> findByUserIdWithUserAndPayment(@Param("userId") Integer userId, @Param("includeUnpaid") boolean includeUnpaid);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("""
