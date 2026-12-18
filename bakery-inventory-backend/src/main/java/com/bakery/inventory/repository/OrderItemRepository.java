@@ -6,7 +6,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 
@@ -26,7 +26,7 @@ public interface OrderItemRepository extends JpaRepository<OrderItem, Integer> {
               AND oi.product.id IN :productIds
             GROUP BY oi.product.id
             """)
-    List<HeldQuantity> sumHeldQuantities(@Param("productIds") Collection<Integer> productIds, @Param("now") LocalDateTime now);
+    List<HeldQuantity> sumHeldQuantities(@Param("productIds") Collection<Integer> productIds, @Param("now") Instant now);
 
     interface HeldQuantity {
         Integer getProductId();

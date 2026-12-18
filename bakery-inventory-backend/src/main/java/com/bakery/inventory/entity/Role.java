@@ -16,4 +16,8 @@ public class Role {
 
     @Column(name = "name", nullable = false, unique = true, length = 30)
     private String name;
+
+    public boolean is(RoleName roleName) {
+        return roleName.name().equals(name);
+    }
 }

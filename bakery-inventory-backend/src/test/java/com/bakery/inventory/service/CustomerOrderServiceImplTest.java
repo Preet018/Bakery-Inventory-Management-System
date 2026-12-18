@@ -1,5 +1,6 @@
 package com.bakery.inventory.service;
 
+import java.time.Clock;
 import com.bakery.inventory.dto.customerorder.CustomerOrderCreateRequest;
 import com.bakery.inventory.dto.customerorder.CustomerOrderResponse;
 import com.bakery.inventory.dto.orderitem.OrderItemRequest;
@@ -16,6 +17,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
+import org.mockito.Spy;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
@@ -63,6 +65,9 @@ class CustomerOrderServiceImplTest {
 
     @Mock
     private PaymentService paymentService;
+
+    @Spy
+    private Clock clock = Clock.systemUTC();
 
     @InjectMocks
     private CustomerOrderServiceImpl customerOrderService;
@@ -229,7 +234,7 @@ class CustomerOrderServiceImplTest {
         when(customerOrderRepository.findByIdForUpdate(500)).thenReturn(Optional.of(order));
         when(customerOrderRepository.save(order)).thenReturn(order);
 
-        customerOrderService.cancelOrder(500, 1, "CUSTOMER");
+        customerOrderService.cancelOrder(500, 1, RoleName.CUSTOMER);
 
         assertEquals(OrderStatus.CANCELLED, order.getOrderStatus());
         assertEquals(PaymentStatus.REQUIRES_REFUND, payment.getPaymentStatus());
@@ -245,7 +250,7 @@ class CustomerOrderServiceImplTest {
         when(customerOrderRepository.findByIdForUpdate(500)).thenReturn(Optional.of(order));
         when(customerOrderRepository.save(order)).thenReturn(order);
 
-        customerOrderService.cancelOrder(500, 1, "CUSTOMER");
+        customerOrderService.cancelOrder(500, 1, RoleName.CUSTOMER);
 
         assertEquals(OrderStatus.CANCELLED, order.getOrderStatus());
         verifyNoInteractions(inventoryService, eventPublisher);
@@ -425,7 +430,7 @@ class CustomerOrderServiceImplTest {
                         () -> customerOrderService.getOrderById(
                                 500,
                                 2,
-                                "CUSTOMER"
+                                RoleName.CUSTOMER
                         )
                 );
 

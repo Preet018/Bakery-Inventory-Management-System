@@ -3,7 +3,7 @@ package com.bakery.inventory.dto.stocktransaction;
 import com.bakery.inventory.entity.StockTransactionType;
 import lombok.*;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 
 @Getter
 @Setter
@@ -18,5 +18,5 @@ public class StockTransactionResponse {
     private StockTransactionType type;
     private Integer quantity;
     private String reason;
-    private LocalDateTime createdAt;
+    private Instant createdAt;
 }

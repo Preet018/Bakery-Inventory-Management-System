@@ -1,5 +1,6 @@
 package com.bakery.inventory.controller;
 
+import com.bakery.inventory.security.Access;
 import com.bakery.inventory.dto.inventory.*;
 import com.bakery.inventory.service.InventoryService;
 import jakarta.validation.Valid;
@@ -15,6 +16,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
 @RestController
+@Access.Staff
 @RequestMapping("/api/inventory")
 @RequiredArgsConstructor
 @Validated

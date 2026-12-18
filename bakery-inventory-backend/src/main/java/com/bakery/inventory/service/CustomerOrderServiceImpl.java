@@ -22,7 +22,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
-import java.time.LocalDateTime;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -43,6 +45,7 @@ public class CustomerOrderServiceImpl implements CustomerOrderService {
         private final InventoryService inventoryService;
         private final PaymentService paymentService;
         private final ApplicationEventPublisher eventPublisher;
+        private final Clock clock;
 
         @Value("${bakery.inventory.reservation-ttl-minutes:15}")
         private int holdMinutes = 15;
@@ -57,7 +60,7 @@ public class CustomerOrderServiceImpl implements CustomerOrderService {
                                         )
                                 );
 
-                if (!"CUSTOMER".equals(user.getRole().getName())) {
+                if (!user.getRole().is(RoleName.CUSTOMER)) {
                     throw new BusinessRuleException(
                             "Only customers can create orders."
                     );
@@ -99,11 +102,11 @@ public class CustomerOrderServiceImpl implements CustomerOrderService {
 
                 order.setOrderStatus(OrderStatus.PENDING_PAYMENT);
 
-                LocalDateTime now = LocalDateTime.now();
+                Instant now = clock.instant();
 
                 order.setCreatedAt(now);
                 order.setUpdatedAt(now);
-                order.setExpiresAt(now.plusMinutes(holdMinutes));
+                order.setExpiresAt(now.plus(Duration.ofMinutes(holdMinutes)));
                 order.setTotalAmount(BigDecimal.ZERO);
 
                 CustomerOrder savedOrder = customerOrderRepository.save(order);
@@ -176,7 +179,7 @@ public class CustomerOrderServiceImpl implements CustomerOrderService {
                 orderItemRepository.saveAll(orderItems);
 
                 savedOrder.setTotalAmount(totalAmount);
-                savedOrder.setUpdatedAt(LocalDateTime.now());
+                savedOrder.setUpdatedAt(clock.instant());
 
                 CustomerOrder updatedOrder = customerOrderRepository.save(savedOrder);
 
@@ -204,7 +207,7 @@ public class CustomerOrderServiceImpl implements CustomerOrderService {
 
         @Override
         @Transactional(readOnly = true)
-        public CustomerOrderResponse getOrderById(Integer id, Integer requestingUserId, String requestingRole) {
+        public CustomerOrderResponse getOrderById(Integer id, Integer requestingUserId, RoleName requestingRole) {
                 CustomerOrder order = customerOrderRepository.findById(id)
                                 .orElseThrow(() ->
                                         new ResourceNotFoundException(
@@ -212,7 +215,7 @@ public class CustomerOrderServiceImpl implements CustomerOrderService {
                                         )
                                 );
 
-                if (!"ADMIN".equals(requestingRole) && !"INVENTORY_MANAGER".equals(requestingRole) && !order.getUser().getId().equals(requestingUserId)) {
+                if (!requestingRole.isStaff() && !order.getUser().getId().equals(requestingUserId)) {
                     throw new AccessDeniedException(
                             "You are not authorized to access this order."
                     );
@@ -221,15 +224,10 @@ public class CustomerOrderServiceImpl implements CustomerOrderService {
                 return mapToResponse(order);
         }
 
+        // Only inventory managers reach this: see @Access.InventoryManager on the controller.
         @Override
         @Transactional
-        public CustomerOrderResponse updateOrderStatus(Integer id, OrderStatus newStatus, String requestingRole) {
-                if (!"INVENTORY_MANAGER".equals(requestingRole)) {
-                    throw new AccessDeniedException(
-                            "Only inventory managers can perform order fulfillment status updates."
-                    );
-                }
-
+        public CustomerOrderResponse updateOrderStatus(Integer id, OrderStatus newStatus) {
                 CustomerOrder order = customerOrderRepository.findById(id)
                                 .orElseThrow(() ->
                                          new ResourceNotFoundException(
@@ -246,7 +244,7 @@ public class CustomerOrderServiceImpl implements CustomerOrderService {
                 }
 
                 order.setOrderStatus(newStatus);
-                order.setUpdatedAt(LocalDateTime.now());
+                order.setUpdatedAt(clock.instant());
 
                 CustomerOrder updatedOrder = customerOrderRepository.save(order);
 
@@ -255,13 +253,7 @@ public class CustomerOrderServiceImpl implements CustomerOrderService {
 
         @Override
         @Transactional
-        public CustomerOrderResponse updateOrderStatus(Integer id, OrderStatus newStatus) {
-                return updateOrderStatus(id, newStatus, "INVENTORY_MANAGER");
-        }
-
-        @Override
-        @Transactional
-        public CustomerOrderResponse cancelOrder(Integer id, Integer requestingUserId, String requestingRole) {
+        public CustomerOrderResponse cancelOrder(Integer id, Integer requestingUserId, RoleName requestingRole) {
                 CustomerOrder order = customerOrderRepository.findByIdForUpdate(id)
                                 .orElseThrow(() ->
                                         new ResourceNotFoundException(
@@ -269,7 +261,7 @@ public class CustomerOrderServiceImpl implements CustomerOrderService {
                                          )
                                 );
 
-                if (!"ADMIN".equals(requestingRole) && !"INVENTORY_MANAGER".equals(requestingRole) && !order.getUser().getId().equals(requestingUserId)) {
+                if (!requestingRole.isStaff() && !order.getUser().getId().equals(requestingUserId)) {
                     throw new AccessDeniedException(
                             "You are not authorized to cancel this order."
                     );
@@ -288,7 +280,7 @@ public class CustomerOrderServiceImpl implements CustomerOrderService {
                 }
 
                 order.setOrderStatus(OrderStatus.CANCELLED);
-                order.setUpdatedAt(LocalDateTime.now());
+                order.setUpdatedAt(clock.instant());
 
                 Payment payment = order.getPayment();
 
@@ -296,7 +288,7 @@ public class CustomerOrderServiceImpl implements CustomerOrderService {
                 // that then fails to save. Until it completes the payment shows REQUIRES_REFUND.
                 if (payment != null && payment.getPaymentStatus() == PaymentStatus.PAID) {
                         payment.setPaymentStatus(PaymentStatus.REQUIRES_REFUND);
-                        payment.setUpdatedAt(LocalDateTime.now());
+                        payment.setUpdatedAt(clock.instant());
                         eventPublisher.publishEvent(new RefundRequestedEvent(order.getId()));
                 }
 

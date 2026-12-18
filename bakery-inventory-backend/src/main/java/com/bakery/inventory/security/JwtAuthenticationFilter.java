@@ -1,5 +1,6 @@
 package com.bakery.inventory.security;
 
+import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -21,6 +22,7 @@ import java.io.IOException;
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private final JwtService jwtService;
     private final CustomUserDetailsServiceImpl userDetailsService;
+    private final TokenStore tokenStore;
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain) throws ServletException, IOException {
@@ -34,12 +36,19 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         String token = authorizationHeader.substring(7);
 
         try {
-            String username = jwtService.extractUsername(token);
+            Claims claims = jwtService.parse(token);
 
-            if (username != null && SecurityContextHolder.getContext().getAuthentication() == null) {
-                UserDetails userDetails = userDetailsService.loadUserByUsername(username);
+            boolean revoked = tokenStore.isAccessTokenRevoked(
+                    claims.getId(),
+                    claims.get("userId", Integer.class),
+                    claims.getIssuedAt().toInstant()
+            );
 
-                if (jwtService.isTokenValid(token, userDetails)) {
+            if (!revoked && SecurityContextHolder.getContext().getAuthentication() == null) {
+                // Loaded per request so a deactivated account loses access immediately.
+                UserDetails userDetails = userDetailsService.loadUserByUsername(claims.getSubject());
+
+                if (userDetails.isEnabled()) {
                     UsernamePasswordAuthenticationToken authentication =
                             new UsernamePasswordAuthenticationToken(
                                     userDetails,

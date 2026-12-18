@@ -10,7 +10,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -33,11 +33,11 @@ public interface InventoryRepository extends JpaRepository<Inventory, Integer> {
 
     @Query(value = "SELECT i FROM Inventory i WHERE " + AVAILABLE + " <= i.minimumStock",
             countQuery = "SELECT COUNT(i) FROM Inventory i WHERE " + AVAILABLE + " <= i.minimumStock")
-    Page<Inventory> findLowStock(@Param("now") LocalDateTime now, Pageable pageable);
+    Page<Inventory> findLowStock(@Param("now") Instant now, Pageable pageable);
 
     @Query(value = "SELECT i FROM Inventory i WHERE " + AVAILABLE + " <= 0",
             countQuery = "SELECT COUNT(i) FROM Inventory i WHERE " + AVAILABLE + " <= 0")
-    Page<Inventory> findOutOfStock(@Param("now") LocalDateTime now, Pageable pageable);
+    Page<Inventory> findOutOfStock(@Param("now") Instant now, Pageable pageable);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("""

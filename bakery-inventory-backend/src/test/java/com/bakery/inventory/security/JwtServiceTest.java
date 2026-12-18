@@ -2,6 +2,8 @@ package com.bakery.inventory.security;
 
 import com.bakery.inventory.entity.Role;
 import com.bakery.inventory.entity.UserAccount;
+import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.JwtException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -46,52 +48,36 @@ class JwtServiceTest {
     }
 
     @Test
-    void generateToken_shouldContainUsername() {
+    void generateToken_shouldCarryUserIdentityAndAUniqueId() {
         CustomUserDetails user =
                 createUser(true);
 
-        String token =
-                jwtService.generateToken(user);
+        Claims first = jwtService.parse(jwtService.generateToken(user));
+        Claims second = jwtService.parse(jwtService.generateToken(user));
 
-        assertNotNull(token);
-        assertEquals(
-                "customer",
-                jwtService.extractUsername(token)
-        );
+        assertEquals("customer", first.getSubject());
+        assertEquals(1, first.get("userId", Integer.class));
+        assertEquals("CUSTOMER", first.get("role", String.class));
+        assertNotNull(first.getId());
+        assertNotEquals(first.getId(), second.getId());
     }
 
     @Test
-    void isTokenValid_shouldReturnTrue_forActiveUser() {
-        CustomUserDetails user =
-                createUser(true);
+    void parse_shouldRejectTokenSignedWithAnotherKey() {
+        JwtService otherService = new JwtService(
+                "QW5vdGhlciB2ZXJ5IGxvbmcgc2VjcmV0IGtleSB0aGF0IGlzIGF0IGxlYXN0IDMyIGJ5dGVz", 900000);
 
-        String token =
-                jwtService.generateToken(user);
+        String foreignToken = otherService.generateToken(createUser(true));
 
-        assertTrue(
-                jwtService.isTokenValid(
-                        token,
-                        user
-                )
-        );
+        assertThrows(JwtException.class, () -> jwtService.parse(foreignToken));
     }
 
     @Test
-    void isTokenValid_shouldReturnFalse_forInactiveUser() {
-        CustomUserDetails activeUser =
-                createUser(true);
+    void parse_shouldRejectExpiredToken() {
+        JwtService expiringService = new JwtService(secret, -1000);
 
-        String token =
-                jwtService.generateToken(activeUser);
+        String expiredToken = expiringService.generateToken(createUser(true));
 
-        CustomUserDetails inactiveUser =
-                createUser(false);
-
-        assertFalse(
-                jwtService.isTokenValid(
-                        token,
-                        inactiveUser
-                )
-        );
+        assertThrows(JwtException.class, () -> jwtService.parse(expiredToken));
     }
 }

@@ -1,5 +1,6 @@
 package com.bakery.inventory.controller;
 
+import com.bakery.inventory.security.Access;
 import com.bakery.inventory.dto.product.ProductCreateRequest;
 import com.bakery.inventory.dto.product.ProductResponse;
 import com.bakery.inventory.dto.product.ProductUpdateRequest;
@@ -28,6 +29,7 @@ import java.util.List;
 public class ProductController {
     private final ProductService productService;
 
+    @Access.Admin
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<ProductResponse> createProduct(@Valid @RequestPart("product") ProductCreateRequest request, @RequestPart("images") List<MultipartFile> images) throws IOException {
         ProductResponse response = productService.createProduct(request, images);
@@ -55,6 +57,7 @@ public class ProductController {
         );
     }
 
+    @Access.Admin
     @PutMapping("/{id}")
     public ResponseEntity<ProductResponse> updateProduct(@Positive(message = "Product ID must be positive") @PathVariable Integer id, @Valid @RequestBody ProductUpdateRequest request) {
         return ResponseEntity.ok(
@@ -62,6 +65,7 @@ public class ProductController {
         );
     }
 
+    @Access.Admin
     @PatchMapping("/{id}/deactivate")
     public ResponseEntity<ProductResponse> deactivateProduct(@Positive(message = "Product ID must be positive") @PathVariable Integer id) {
         return ResponseEntity.ok(
@@ -69,6 +73,7 @@ public class ProductController {
         );
     }
 
+    @Access.Admin
     @PatchMapping("/{id}/activate")
     public ResponseEntity<ProductResponse> activateProduct(@Positive(message = "Product ID must be positive") @PathVariable Integer id) {
         return ResponseEntity.ok(
@@ -76,6 +81,7 @@ public class ProductController {
         );
     }
 
+    @Access.Admin
     @PostMapping(value = "/{productId}/images", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<List<ProductImageResponse>> addProductImages(@Positive(message = "Product ID must be positive") @PathVariable Integer productId, @RequestPart("images") List<MultipartFile> images) throws IOException {
         List<ProductImageResponse> responses = productService.addProductImages(productId, images);
@@ -85,6 +91,7 @@ public class ProductController {
                 .body(responses);
     }
 
+    @Access.Admin
     @DeleteMapping("/{productId}/images/{imageId}")
     public ResponseEntity<Void> removeProductImage(@Positive(message = "Product ID must be positive") @PathVariable Integer productId, @Positive(message = "Product image ID must be positive") @PathVariable Integer imageId) throws IOException {
         productService.removeProductImage(productId, imageId);

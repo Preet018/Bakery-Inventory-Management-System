@@ -1,5 +1,6 @@
 package com.bakery.inventory.controller;
 
+import com.bakery.inventory.security.Access;
 import com.bakery.inventory.dto.category.CategoryRequest;
 import com.bakery.inventory.dto.category.CategoryResponse;
 import com.bakery.inventory.service.CategoryService;
@@ -20,6 +21,7 @@ import java.util.List;
 public class CategoryController {
     private final CategoryService categoryService;
 
+    @Access.Admin
     @PostMapping
     public ResponseEntity<CategoryResponse> createCategory(@Valid @RequestBody CategoryRequest request) {
         CategoryResponse response = categoryService.createCategory(request);
@@ -43,6 +45,7 @@ public class CategoryController {
         return ResponseEntity.ok(response);
     }
 
+    @Access.Admin
     @PutMapping("/{id}")
     public ResponseEntity<CategoryResponse> updateCategory(@Positive(message = "Category ID must be positive") @PathVariable Integer id, @Valid @RequestBody CategoryRequest request) {
         CategoryResponse response = categoryService.updateCategory(id, request);
@@ -50,6 +53,7 @@ public class CategoryController {
         return ResponseEntity.ok(response);
     }
 
+    @Access.Admin
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> deleteCategory(@Positive(message = "Category ID must be positive") @PathVariable Integer id) {
         categoryService.deleteCategory(id);

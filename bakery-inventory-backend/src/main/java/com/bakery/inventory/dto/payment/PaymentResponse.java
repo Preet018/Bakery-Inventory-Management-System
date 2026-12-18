@@ -5,7 +5,7 @@ import com.bakery.inventory.entity.PaymentStatus;
 import lombok.*;
 
 import java.math.BigDecimal;
-import java.time.LocalDateTime;
+import java.time.Instant;
 
 @Getter
 @Setter
@@ -22,6 +22,6 @@ public class PaymentResponse {
     private String providerKeyId;
     private BigDecimal amount;
     private String currency;
-    private LocalDateTime createdAt;
-    private LocalDateTime updatedAt;
+    private Instant createdAt;
+    private Instant updatedAt;
 }

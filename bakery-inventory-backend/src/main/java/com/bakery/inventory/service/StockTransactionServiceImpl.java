@@ -10,6 +10,8 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.ZoneOffset;
+
 
 @Service
 @RequiredArgsConstructor
@@ -24,8 +26,8 @@ public class StockTransactionServiceImpl implements StockTransactionService {
                 filter.categoryId(),
                 filter.orderId(),
                 filter.type(),
-                filter.from() == null ? null : filter.from().atStartOfDay(),
-                filter.to() == null ? null : filter.to().plusDays(1).atStartOfDay(),
+                filter.from() == null ? null : filter.from().atStartOfDay(ZoneOffset.UTC).toInstant(),
+                filter.to() == null ? null : filter.to().plusDays(1).atStartOfDay(ZoneOffset.UTC).toInstant(),
                 pageable
         ).map(this::mapToResponse);
     }

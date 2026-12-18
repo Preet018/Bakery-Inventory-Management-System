@@ -1,5 +1,6 @@
 package com.bakery.inventory.controller;
 
+import com.bakery.inventory.security.Access;
 import com.bakery.inventory.dto.useraccount.AccountRegistrationRequest;
 import com.bakery.inventory.dto.useraccount.UserAccountResponse;
 import com.bakery.inventory.service.AuthService;
@@ -16,6 +17,7 @@ import org.springframework.web.bind.annotation.*;
 
 
 @RestController
+@Access.Admin
 @RequestMapping("/api/admin")
 @RequiredArgsConstructor
 @Validated

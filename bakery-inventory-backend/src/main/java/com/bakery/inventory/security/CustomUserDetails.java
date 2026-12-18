@@ -1,5 +1,6 @@
 package com.bakery.inventory.security;
 
+import com.bakery.inventory.entity.RoleName;
 import com.bakery.inventory.entity.UserAccount;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -21,7 +22,7 @@ public class CustomUserDetails implements UserDetails {
         this.userId = userAccount.getId();
         this.username = userAccount.getUsername();
         this.password = userAccount.getPasswordHash();
-        this.roleName = userAccount.getRole() != null ? userAccount.getRole().getName() : "CUSTOMER";
+        this.roleName = userAccount.getRole() != null ? userAccount.getRole().getName() : RoleName.CUSTOMER.name();
         this.active = userAccount.isActive();
         this.emailVerified = userAccount.isEmailVerified();
         this.authorities = List.of(
@@ -40,6 +41,10 @@ public class CustomUserDetails implements UserDetails {
 
     public String getRoleName() {
         return this.roleName;
+    }
+
+    public RoleName getRole() {
+        return RoleName.valueOf(this.roleName);
     }
 
     @Override

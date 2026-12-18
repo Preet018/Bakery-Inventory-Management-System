@@ -1,5 +1,7 @@
 package com.bakery.inventory.service;
 
+import java.time.Clock;
+import com.bakery.inventory.entity.RoleName;
 import com.bakery.inventory.dto.payment.PaymentGatewayOrder;
 import com.bakery.inventory.entity.CustomerOrder;
 import com.bakery.inventory.entity.OrderStatus;
@@ -17,6 +19,7 @@ import com.bakery.inventory.repository.PaymentRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
+import org.mockito.Spy;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
@@ -46,6 +49,9 @@ class PaymentServiceImplTest {
 
     @Mock
     private CustomerOrderRepository customerOrderRepository;
+
+    @Spy
+    private Clock clock = Clock.systemUTC();
 
     @InjectMocks
     private PaymentServiceImpl paymentService;
@@ -153,7 +159,7 @@ class PaymentServiceImplTest {
         when(paymentRepository.save(payment))
                 .thenReturn(payment);
 
-        paymentService.markAsFailed(1, OWNER_ID, "CUSTOMER");
+        paymentService.markAsFailed(1, OWNER_ID, RoleName.CUSTOMER);
 
         assertEquals(
                 OrderStatus.CANCELLED,
@@ -195,7 +201,7 @@ class PaymentServiceImplTest {
         BusinessRuleException exception =
                 assertThrows(
                         BusinessRuleException.class,
-                        () -> paymentService.markAsFailed(1, OWNER_ID, "CUSTOMER")
+                        () -> paymentService.markAsFailed(1, OWNER_ID, RoleName.CUSTOMER)
                 );
 
         assertEquals(
@@ -219,7 +225,7 @@ class PaymentServiceImplTest {
 
         assertThrows(
                 AccessDeniedException.class,
-                () -> paymentService.markAsFailed(1, OWNER_ID + 1, "CUSTOMER")
+                () -> paymentService.markAsFailed(1, OWNER_ID + 1, RoleName.CUSTOMER)
         );
 
         assertEquals(PaymentStatus.PENDING, payment.getPaymentStatus());
@@ -239,10 +245,10 @@ class PaymentServiceImplTest {
 
         assertThrows(
                 AccessDeniedException.class,
-                () -> paymentService.getPaymentByOrderId(100, OWNER_ID + 1, "CUSTOMER")
+                () -> paymentService.getPaymentByOrderId(100, OWNER_ID + 1, RoleName.CUSTOMER)
         );
 
-        assertEquals(1, paymentService.getPaymentByOrderId(100, OWNER_ID + 1, "ADMIN").getId());
+        assertEquals(1, paymentService.getPaymentByOrderId(100, OWNER_ID + 1, RoleName.ADMIN).getId());
     }
 
     private Payment capturedPaymentFor(CustomerOrder order, PaymentStatus status) {
@@ -272,7 +278,7 @@ class PaymentServiceImplTest {
 
         when(inventoryService.sellOrderStock(order)).thenReturn(true);
 
-        paymentService.verifyAndConfirmPayment(1, verification(), OWNER_ID, "CUSTOMER");
+        paymentService.verifyAndConfirmPayment(1, verification(), OWNER_ID, RoleName.CUSTOMER);
 
         assertEquals(PaymentStatus.PAID, payment.getPaymentStatus());
         assertEquals("pay_1", payment.getProviderPaymentId());
@@ -288,7 +294,7 @@ class PaymentServiceImplTest {
         when(inventoryService.sellOrderStock(order)).thenReturn(false);
 
         assertThrows(PaymentRefundRequiredException.class,
-                () -> paymentService.verifyAndConfirmPayment(1, verification(), OWNER_ID, "CUSTOMER"));
+                () -> paymentService.verifyAndConfirmPayment(1, verification(), OWNER_ID, RoleName.CUSTOMER));
 
         // Saved before the exception; the method is marked to commit despite it.
         assertEquals(PaymentStatus.REQUIRES_REFUND, payment.getPaymentStatus());
@@ -304,7 +310,7 @@ class PaymentServiceImplTest {
         Payment payment = capturedPaymentFor(order, PaymentStatus.FAILED);
 
         assertThrows(PaymentRefundRequiredException.class,
-                () -> paymentService.verifyAndConfirmPayment(1, verification(), OWNER_ID, "CUSTOMER"));
+                () -> paymentService.verifyAndConfirmPayment(1, verification(), OWNER_ID, RoleName.CUSTOMER));
 
         assertEquals(PaymentStatus.REQUIRES_REFUND, payment.getPaymentStatus());
         verify(inventoryService, never()).sellOrderStock(any());

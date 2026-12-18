@@ -18,7 +18,8 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
-import java.time.LocalDateTime;
+import java.time.Clock;
+import java.time.Instant;
 
 @Slf4j
 @Service
@@ -29,6 +30,7 @@ public class PaymentServiceImpl implements PaymentService {
 
     private final InventoryService inventoryService;
     private final ApplicationEventPublisher eventPublisher;
+    private final Clock clock;
     private final PaymentGateway paymentGateway;
     private final PaymentRepository paymentRepository;
     private final CustomerOrderRepository customerOrderRepository;
@@ -52,7 +54,7 @@ public class PaymentServiceImpl implements PaymentService {
         payment.setAmount(amount);
         payment.setCurrency(PAYMENT_CURRENCY);
 
-        LocalDateTime now = LocalDateTime.now();
+        Instant now = clock.instant();
 
         payment.setCreatedAt(now);
         payment.setUpdatedAt(now);
@@ -71,7 +73,7 @@ public class PaymentServiceImpl implements PaymentService {
 
     @Override
     @Transactional(readOnly = true)
-    public PaymentResponse getPaymentByOrderId(Integer orderId, Integer requestingUserId, String requestingRole) {
+    public PaymentResponse getPaymentByOrderId(Integer orderId, Integer requestingUserId, RoleName requestingRole) {
         Payment payment = paymentRepository.findByOrderId(orderId)
                         .orElseThrow(() ->
                                 new ResourceNotFoundException(
@@ -86,7 +88,7 @@ public class PaymentServiceImpl implements PaymentService {
 
     @Override
     @Transactional(noRollbackFor = PaymentRefundRequiredException.class)
-    public PaymentResponse verifyAndConfirmPayment(Integer paymentId, PaymentVerificationRequest request, Integer requestingUserId, String requestingRole) {
+    public PaymentResponse verifyAndConfirmPayment(Integer paymentId, PaymentVerificationRequest request, Integer requestingUserId, RoleName requestingRole) {
         Payment payment = findForUpdate(paymentId);
 
         assertCanAccess(payment, requestingUserId, requestingRole);
@@ -123,7 +125,7 @@ public class PaymentServiceImpl implements PaymentService {
 
     @Override
     @Transactional
-    public PaymentResponse markAsFailed(Integer paymentId, Integer requestingUserId, String requestingRole) {
+    public PaymentResponse markAsFailed(Integer paymentId, Integer requestingUserId, RoleName requestingRole) {
         Payment payment = findForUpdate(paymentId);
 
         assertCanAccess(payment, requestingUserId, requestingRole);
@@ -143,7 +145,7 @@ public class PaymentServiceImpl implements PaymentService {
         // Cancelling the unpaid order is what ends its stock hold.
         if (order.getOrderStatus() == OrderStatus.PENDING_PAYMENT) {
             order.setOrderStatus(OrderStatus.CANCELLED);
-            order.setUpdatedAt(LocalDateTime.now());
+            order.setUpdatedAt(clock.instant());
 
             customerOrderRepository.save(order);
         } else if (order.getOrderStatus() != OrderStatus.CANCELLED) {
@@ -153,7 +155,7 @@ public class PaymentServiceImpl implements PaymentService {
         }
 
         payment.setPaymentStatus(PaymentStatus.FAILED);
-        payment.setUpdatedAt(LocalDateTime.now());
+        payment.setUpdatedAt(clock.instant());
 
         return mapToResponse(paymentRepository.save(payment), null);
     }
@@ -176,7 +178,7 @@ public class PaymentServiceImpl implements PaymentService {
     public void processWebhookRefundProcessed(String razorpayPaymentId) {
         paymentRepository.findByProviderPaymentId(razorpayPaymentId).ifPresent(payment -> {
             payment.setPaymentStatus(PaymentStatus.REFUNDED);
-            payment.setUpdatedAt(LocalDateTime.now());
+            payment.setUpdatedAt(clock.instant());
             paymentRepository.save(payment);
         });
     }
@@ -191,8 +193,8 @@ public class PaymentServiceImpl implements PaymentService {
     }
 
     // Customers may only touch payments of their own orders; ADMIN may access any.
-    private void assertCanAccess(Payment payment, Integer requestingUserId, String requestingRole) {
-        if (!"ADMIN".equals(requestingRole) && !payment.getOrder().getUser().getId().equals(requestingUserId)) {
+    private void assertCanAccess(Payment payment, Integer requestingUserId, RoleName requestingRole) {
+        if (requestingRole != RoleName.ADMIN && !payment.getOrder().getUser().getId().equals(requestingUserId)) {
             throw new AccessDeniedException(
                     "You are not authorized to access this payment."
             );
@@ -235,7 +237,7 @@ public class PaymentServiceImpl implements PaymentService {
         }
 
         payment.setPaymentStatus(PaymentStatus.REFUNDED);
-        payment.setUpdatedAt(LocalDateTime.now());
+        payment.setUpdatedAt(clock.instant());
 
         return mapToResponse(paymentRepository.save(payment), null);
     }
@@ -254,7 +256,7 @@ public class PaymentServiceImpl implements PaymentService {
         }
 
         CustomerOrder order = payment.getOrder();
-        LocalDateTime now = LocalDateTime.now();
+        Instant now = clock.instant();
 
         payment.setProviderPaymentId(providerPaymentId);
         payment.setUpdatedAt(now);

@@ -1,5 +1,6 @@
 package com.bakery.inventory.controller;
 
+import com.bakery.inventory.security.Access;
 import com.bakery.inventory.dto.stocktransaction.StockTransactionFilter;
 import com.bakery.inventory.dto.stocktransaction.StockTransactionResponse;
 import com.bakery.inventory.service.StockTransactionService;
@@ -14,6 +15,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
+@Access.Staff
 @RequestMapping("/api/stock-transactions")
 @RequiredArgsConstructor
 public class StockTransactionController {

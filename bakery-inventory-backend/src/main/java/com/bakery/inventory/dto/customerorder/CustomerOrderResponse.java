@@ -6,7 +6,7 @@ import com.bakery.inventory.entity.OrderStatus;
 import lombok.*;
 
 import java.math.BigDecimal;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.List;
 
 @Getter
@@ -34,11 +34,11 @@ public class CustomerOrderResponse {
 
     private OrderStatus orderStatus;
 
-    private LocalDateTime createdAt;
-    private LocalDateTime updatedAt;
+    private Instant createdAt;
+    private Instant updatedAt;
 
     private List<OrderItemResponse> items;
 
     private PaymentResponse payment;
-    private LocalDateTime expiresAt;
+    private Instant expiresAt;
 }

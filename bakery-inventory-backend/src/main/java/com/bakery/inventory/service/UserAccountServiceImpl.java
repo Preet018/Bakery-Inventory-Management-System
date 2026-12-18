@@ -1,12 +1,14 @@
 package com.bakery.inventory.service;
 
 import com.bakery.inventory.dto.useraccount.*;
+import com.bakery.inventory.entity.RoleName;
 import com.bakery.inventory.entity.UserAccount;
 import com.bakery.inventory.exception.BusinessRuleException;
 import com.bakery.inventory.exception.ResourceNotFoundException;
 import com.bakery.inventory.repository.UserAccountRepository;
 import org.springframework.transaction.annotation.Transactional;
 import lombok.RequiredArgsConstructor;
+import com.bakery.inventory.security.TokenStore;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -16,12 +18,11 @@ import java.util.List;
 @Service
 @RequiredArgsConstructor
 public class UserAccountServiceImpl implements UserAccountService {
-        private static final String ADMIN_ROLE = "ADMIN";
-        private static final String INVENTORY_MANAGER_ROLE = "INVENTORY_MANAGER";
 
         private final UserAccountRepository userAccountRepository;
         private final OtpService otpService;
         private final com.bakery.inventory.security.AdminDeletionSecurityManager adminDeletionSecurityManager;
+        private final TokenStore tokenStore;
 
         @Override
         public List<UserAccountResponse> getAllUsers() {
@@ -33,7 +34,7 @@ public class UserAccountServiceImpl implements UserAccountService {
 
         @Override
         public Page<UserAccountResponse> getInventoryManagers(Pageable pageable) {
-                return userAccountRepository.findAllByRole_Name(INVENTORY_MANAGER_ROLE, pageable).map(this::mapToResponse);
+                return userAccountRepository.findAllByRole_Name(RoleName.INVENTORY_MANAGER.name(), pageable).map(this::mapToResponse);
         }
 
         @Override
@@ -68,7 +69,7 @@ public class UserAccountServiceImpl implements UserAccountService {
                                 .orElseThrow(() -> new ResourceNotFoundException(
                                                 "Authenticated administrator account not found."));
 
-                if (admin.getRole() == null || !ADMIN_ROLE.equals(admin.getRole().getName())) {
+                if (admin.getRole() == null || !admin.getRole().is(RoleName.ADMIN)) {
                         throw new BusinessRuleException("Only administrators can request deletion verification.");
                 }
 
@@ -83,7 +84,7 @@ public class UserAccountServiceImpl implements UserAccountService {
                 UserAccount targetManager = userAccountRepository.findById(targetManagerId)
                                 .orElseThrow(() -> new ResourceNotFoundException("Inventory Manager account not found."));
 
-                if (targetManager.getRole() == null || !INVENTORY_MANAGER_ROLE.equals(targetManager.getRole().getName())) {
+                if (targetManager.getRole() == null || !targetManager.getRole().is(RoleName.INVENTORY_MANAGER)) {
                         throw new BusinessRuleException("Target account is not an Inventory Manager.");
                 }
 
@@ -97,7 +98,7 @@ public class UserAccountServiceImpl implements UserAccountService {
 
                 return new AdminDeletionOtpResponse(
                                 "Verification OTP sent successfully to your registered administrator email address.",
-                                maskEmail(admin.getEmail())
+                                EmailMask.mask(admin.getEmail())
                 );
         }
 
@@ -133,7 +134,7 @@ public class UserAccountServiceImpl implements UserAccountService {
                 UserAccount targetManager = userAccountRepository.findById(targetManagerId)
                                 .orElseThrow(() -> new ResourceNotFoundException("Inventory Manager account not found."));
 
-                if (targetManager.getRole() == null || !INVENTORY_MANAGER_ROLE.equals(targetManager.getRole().getName())) {
+                if (targetManager.getRole() == null || !targetManager.getRole().is(RoleName.INVENTORY_MANAGER)) {
                         throw new BusinessRuleException("Only INVENTORY_MANAGER accounts can be deleted through this operation.");
                 }
 
@@ -144,6 +145,8 @@ public class UserAccountServiceImpl implements UserAccountService {
                         throw new BusinessRuleException(
                                         "Cannot permanently delete Inventory Manager account because existing database records/relationships prevent deletion.");
                 }
+
+                tokenStore.revokeAllSessions(targetManager.getId());
         }
 
 
@@ -154,7 +157,7 @@ public class UserAccountServiceImpl implements UserAccountService {
                                 .orElseThrow(() -> new ResourceNotFoundException(
                                                 "User account not found."));
 
-                if (!INVENTORY_MANAGER_ROLE.equals(user.getRole().getName())) {
+                if (!user.getRole().is(RoleName.INVENTORY_MANAGER)) {
                         throw new BusinessRuleException(
                                         "Only INVENTORY_MANAGER accounts can be deactivated.");
                 }
@@ -167,6 +170,7 @@ public class UserAccountServiceImpl implements UserAccountService {
                 user.setActive(false);
 
                 userAccountRepository.save(user);
+                tokenStore.revokeAllSessions(user.getId());
         }
 
         @Override
@@ -176,7 +180,7 @@ public class UserAccountServiceImpl implements UserAccountService {
                                 .orElseThrow(() -> new ResourceNotFoundException(
                                                 "User account not found."));
 
-                if (!INVENTORY_MANAGER_ROLE.equals(user.getRole().getName())) {
+                if (!user.getRole().is(RoleName.INVENTORY_MANAGER)) {
                         throw new BusinessRuleException(
                                         "Only INVENTORY_MANAGER accounts can be reactivated.");
                 }
@@ -189,22 +193,6 @@ public class UserAccountServiceImpl implements UserAccountService {
                 user.setActive(true);
 
                 userAccountRepository.save(user);
-        }
-
-        private String maskEmail(String email) {
-                if (email == null || email.isBlank()) {
-                        return "***";
-                }
-                int atIndex = email.indexOf('@');
-                if (atIndex <= 1) {
-                        return "***" + email.substring(Math.max(0, atIndex));
-                }
-                String localPart = email.substring(0, atIndex);
-                String domainPart = email.substring(atIndex);
-                if (localPart.length() <= 2) {
-                        return localPart.charAt(0) + "***" + domainPart;
-                }
-                return localPart.substring(0, 2) + "***" + domainPart;
         }
 
         private UserAccountResponse mapToResponse(UserAccount user) {

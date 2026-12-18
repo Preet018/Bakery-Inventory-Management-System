@@ -40,6 +40,9 @@ class UserAccountServiceImplTest {
         @Mock
         private com.bakery.inventory.security.AdminDeletionSecurityManager adminDeletionSecurityManager;
 
+        @Mock
+        private com.bakery.inventory.security.TokenStore tokenStore;
+
         @InjectMocks
         private UserAccountServiceImpl userAccountService;
 
@@ -179,6 +182,7 @@ class UserAccountServiceImplTest {
                 verify(adminDeletionSecurityManager).consumeFinalAuthSession(10, 1, "valid-token-123");
                 verify(userAccountRepository).delete(manager);
                 verify(userAccountRepository).flush();
+                verify(tokenStore).revokeAllSessions(1);
         }
 
         @Test

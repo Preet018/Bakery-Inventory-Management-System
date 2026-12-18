@@ -10,7 +10,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 
 @Repository
 public interface StockTransactionRepository extends JpaRepository<StockTransaction, Integer> {
@@ -30,7 +30,7 @@ public interface StockTransactionRepository extends JpaRepository<StockTransacti
                                   @Param("categoryId") Integer categoryId,
                                   @Param("orderId") Integer orderId,
                                   @Param("type") StockTransactionType type,
-                                  @Param("from") LocalDateTime from,
-                                  @Param("to") LocalDateTime to,
+                                  @Param("from") Instant from,
+                                  @Param("to") Instant to,
                                   Pageable pageable);
 }

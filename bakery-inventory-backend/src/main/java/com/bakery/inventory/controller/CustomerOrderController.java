@@ -1,5 +1,6 @@
 package com.bakery.inventory.controller;
 
+import com.bakery.inventory.security.Access;
 import com.bakery.inventory.dto.customerorder.CustomerOrderCreateRequest;
 import com.bakery.inventory.dto.customerorder.CustomerOrderResponse;
 import com.bakery.inventory.dto.customerorder.CustomerOrderStatusUpdateRequest;
@@ -27,6 +28,7 @@ import org.springframework.web.bind.annotation.*;
 public class CustomerOrderController {
     private final CustomerOrderService customerOrderService;
 
+    @Access.Customer
     @PostMapping
     public ResponseEntity<CustomerOrderResponse> createOrder(Authentication authentication, @Valid @RequestBody CustomerOrderCreateRequest request) {
         CustomUserDetails userDetails = (CustomUserDetails) authentication.getPrincipal();
@@ -40,7 +42,8 @@ public class CustomerOrderController {
 
     private static final String[] ORDER_SORTS = {"id", "createdAt", "totalAmount", "orderStatus"};
 
-    /** Staff only (see SecurityConfig): every customer's orders, optionally by status and customer. */
+    /** Every customer's orders, optionally by status and customer. */
+    @Access.Staff
     @GetMapping
     public ResponseEntity<PagedModel<CustomerOrderResponse>> searchOrders(
             @RequestParam(required = false) OrderStatus status,
@@ -52,6 +55,7 @@ public class CustomerOrderController {
     }
 
     /** The signed-in customer's own orders; no user id in the URL, so nobody can ask for someone else's. */
+    @Access.Customer
     @GetMapping("/me")
     public ResponseEntity<PagedModel<CustomerOrderResponse>> getMyOrders(
             Authentication authentication,
@@ -68,22 +72,17 @@ public class CustomerOrderController {
         CustomUserDetails userDetails = (CustomUserDetails) authentication.getPrincipal();
 
         return ResponseEntity.ok(
-                customerOrderService.getOrderById(id, userDetails.getUserId(), userDetails.getRoleName())
+                customerOrderService.getOrderById(id, userDetails.getUserId(), userDetails.getRole())
         );
     }
 
+    @Access.InventoryManager
     @PatchMapping("/{id}/status")
     public ResponseEntity<CustomerOrderResponse> updateOrderStatus(
-            Authentication authentication,
             @Positive(message = "Order ID must be positive") @PathVariable Integer id,
             @Valid @RequestBody CustomerOrderStatusUpdateRequest request) {
-        CustomUserDetails userDetails = (CustomUserDetails) authentication.getPrincipal();
         return ResponseEntity.ok(
-                customerOrderService.updateOrderStatus(
-                        id,
-                        request.getStatus(),
-                        userDetails.getRoleName()
-                )
+                customerOrderService.updateOrderStatus(id, request.getStatus())
         );
     }
 
@@ -92,7 +91,7 @@ public class CustomerOrderController {
         CustomUserDetails userDetails = (CustomUserDetails) authentication.getPrincipal();
 
         return ResponseEntity.ok(
-                customerOrderService.cancelOrder(id, userDetails.getUserId(), userDetails.getRoleName())
+                customerOrderService.cancelOrder(id, userDetails.getUserId(), userDetails.getRole())
         );
     }
 }

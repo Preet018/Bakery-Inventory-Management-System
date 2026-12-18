@@ -16,7 +16,10 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
+import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.*;
@@ -67,6 +70,21 @@ class CheckoutFlowIntegrationTest {
 
     private int stock(Product product) {
         return inventoryRepository.findByProductId(product.getId()).orElseThrow().getQuantity();
+    }
+
+    @Test
+    void timestampsAreStoredInUtc() {
+        CustomerOrderResponse order = order(productWithStock(1), 1);
+
+        LocalDateTime stored = jdbcTemplate.queryForObject(
+                "SELECT created_at FROM customer_order WHERE id = ?", LocalDateTime.class, order.getId());
+
+        // DATETIME keeps whole seconds (MySQL rounds), so allow one second either way.
+        long drift = Duration.between(order.getCreatedAt(), stored.toInstant(ZoneOffset.UTC)).abs().toMillis();
+        assertTrue(drift <= 1000, "stored " + stored + " vs " + order.getCreatedAt());
+
+        long holdMinutes = Duration.between(Instant.now(), order.getExpiresAt()).toMinutes();
+        assertTrue(holdMinutes >= 14 && holdMinutes <= 15);
     }
 
     @Test
@@ -136,7 +154,7 @@ class CheckoutFlowIntegrationTest {
         CustomerOrderResponse late = order(product, 2);
 
         CustomerOrder lateOrder = customerOrderRepository.findById(late.getId()).orElseThrow();
-        lateOrder.setExpiresAt(LocalDateTime.now().minusMinutes(1));
+        lateOrder.setExpiresAt(Instant.now().minusSeconds(60));
         customerOrderRepository.save(lateOrder);
 
         order(product, 2);
@@ -158,7 +176,7 @@ class CheckoutFlowIntegrationTest {
         pay(paid);
         assertEquals(1, stock(product));
 
-        customerOrderService.cancelOrder(paid.getId(), customer.user().getId(), "CUSTOMER");
+        customerOrderService.cancelOrder(paid.getId(), customer.user().getId(), RoleName.CUSTOMER);
 
         assertEquals(3, stock(product));
         assertEquals(PaymentStatus.REFUNDED, paymentRepository.findByOrderId(paid.getId()).orElseThrow().getPaymentStatus());

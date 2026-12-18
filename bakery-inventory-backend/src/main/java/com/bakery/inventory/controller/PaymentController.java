@@ -1,5 +1,6 @@
 package com.bakery.inventory.controller;
 
+import com.bakery.inventory.security.Access;
 import com.bakery.inventory.dto.payment.PaymentResponse;
 import com.bakery.inventory.dto.payment.PaymentVerificationRequest;
 import com.bakery.inventory.security.CustomUserDetails;
@@ -13,6 +14,7 @@ import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
+@Access.CustomerOrAdmin
 @RequestMapping("/api/payments")
 @RequiredArgsConstructor
 @Validated
@@ -24,7 +26,7 @@ public class PaymentController {
         CustomUserDetails userDetails = (CustomUserDetails) authentication.getPrincipal();
 
         return ResponseEntity.ok(
-                paymentService.getPaymentByOrderId(orderId, userDetails.getUserId(), userDetails.getRoleName())
+                paymentService.getPaymentByOrderId(orderId, userDetails.getUserId(), userDetails.getRole())
         );
     }
 
@@ -37,7 +39,7 @@ public class PaymentController {
                         paymentId,
                         request,
                         userDetails.getUserId(),
-                        userDetails.getRoleName()
+                        userDetails.getRole()
                 )
         );
     }
@@ -47,7 +49,7 @@ public class PaymentController {
         CustomUserDetails userDetails = (CustomUserDetails) authentication.getPrincipal();
 
         return ResponseEntity.ok(
-                paymentService.markAsFailed(paymentId, userDetails.getUserId(), userDetails.getRoleName())
+                paymentService.markAsFailed(paymentId, userDetails.getUserId(), userDetails.getRole())
         );
     }
 }

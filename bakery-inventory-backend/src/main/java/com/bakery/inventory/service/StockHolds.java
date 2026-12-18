@@ -5,7 +5,8 @@ import com.bakery.inventory.repository.OrderItemRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
-import java.time.LocalDateTime;
+import java.time.Clock;
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -20,13 +21,14 @@ import java.util.stream.Collectors;
 public class StockHolds {
 
     private final OrderItemRepository orderItemRepository;
+    private final Clock clock;
 
     public Map<Integer, Integer> heldByProduct(Collection<Integer> productIds) {
         if (productIds.isEmpty()) {
             return Map.of();
         }
 
-        return orderItemRepository.sumHeldQuantities(productIds, LocalDateTime.now())
+        return orderItemRepository.sumHeldQuantities(productIds, clock.instant())
                 .stream()
                 .collect(Collectors.toMap(
                         OrderItemRepository.HeldQuantity::getProductId,

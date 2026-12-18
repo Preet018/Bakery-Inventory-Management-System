@@ -141,7 +141,7 @@ public class TestFixtures {
                 order.getPayment().getId(),
                 new PaymentVerificationRequest("pay_" + order.getId(), order.getPayment().getProviderOrderId(), "sig"),
                 customer.user().getId(),
-                "CUSTOMER"
+                RoleName.CUSTOMER
         );
     }
 }

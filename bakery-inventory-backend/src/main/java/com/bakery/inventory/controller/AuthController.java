@@ -1,12 +1,14 @@
 package com.bakery.inventory.controller;
 
 import com.bakery.inventory.dto.auth.EmailVerificationRequest;
+import com.bakery.inventory.dto.auth.AuthSession;
 import com.bakery.inventory.dto.auth.LoginRequest;
 import com.bakery.inventory.dto.auth.LoginResponse;
 import com.bakery.inventory.dto.auth.PasswordChangeRequest;
 import com.bakery.inventory.dto.useraccount.AccountDeleteRequest;
 import com.bakery.inventory.dto.useraccount.AccountRegistrationRequest;
 import com.bakery.inventory.security.CustomUserDetails;
+import com.bakery.inventory.security.TokenStore;
 import com.bakery.inventory.security.RateLimiter;
 import com.bakery.inventory.service.AuthService;
 import jakarta.servlet.http.HttpServletRequest;
@@ -15,7 +17,10 @@ import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.validation.annotation.Validated;
@@ -29,9 +34,13 @@ import java.time.Duration;
 @Validated
 public class AuthController {
     private static final Duration RATE_WINDOW = Duration.ofMinutes(15);
+    private static final String REFRESH_COOKIE = "refresh_token";
 
     private final AuthService authService;
     private final RateLimiter rateLimiter;
+
+    @Value("${app.auth.refresh-cookie-secure}")
+    private boolean refreshCookieSecure;
 
     @PostMapping("/register")
     public ResponseEntity<String> registerCustomer(HttpServletRequest httpRequest, @Valid @RequestBody AccountRegistrationRequest request) {
@@ -72,9 +81,45 @@ public class AuthController {
         rateLimiter.check("login:ip:" + httpRequest.getRemoteAddr(), 30, RATE_WINDOW);
         rateLimiter.check("login:user:" + request.getUsernameOrEmail().trim().toLowerCase(), 10, RATE_WINDOW);
 
-        return ResponseEntity.ok(
-                authService.login(request)
-        );
+        return withRefreshCookie(authService.login(request));
+    }
+
+    /** New access token from the refresh-token cookie; the cookie is replaced, the old token stops working. */
+    @PostMapping("/refresh")
+    public ResponseEntity<LoginResponse> refresh(@CookieValue(name = REFRESH_COOKIE, required = false) String refreshToken) {
+        return withRefreshCookie(authService.refresh(refreshToken));
+    }
+
+    /** Signs this device out. Works with an expired access token too, so a stale tab can always log out. */
+    @PostMapping("/logout")
+    public ResponseEntity<Void> logout(
+            @CookieValue(name = REFRESH_COOKIE, required = false) String refreshToken,
+            @RequestHeader(name = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
+        String accessToken = authorization != null && authorization.startsWith("Bearer ") ? authorization.substring(7) : null;
+
+        authService.logout(refreshToken, accessToken);
+
+        return ResponseEntity.noContent()
+                .header(HttpHeaders.SET_COOKIE, refreshCookie("", Duration.ZERO).toString())
+                .build();
+    }
+
+    private ResponseEntity<LoginResponse> withRefreshCookie(AuthSession session) {
+        return ResponseEntity.ok()
+                .header(HttpHeaders.SET_COOKIE, refreshCookie(session.refreshToken(), TokenStore.REFRESH_TTL).toString())
+                .body(session.response());
+    }
+
+    // httpOnly keeps it away from page scripts; SameSite=Strict keeps other sites from sending it;
+    // the path limits it to the auth endpoints that need it.
+    private ResponseCookie refreshCookie(String value, Duration maxAge) {
+        return ResponseCookie.from(REFRESH_COOKIE, value)
+                .httpOnly(true)
+                .secure(refreshCookieSecure)
+                .sameSite("Strict")
+                .path("/api/auth")
+                .maxAge(maxAge)
+                .build();
     }
 
     @PostMapping("/account-deletion/otp")

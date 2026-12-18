@@ -9,6 +9,7 @@ import com.bakery.inventory.dto.useraccount.AccountDeleteRequest;
 import com.bakery.inventory.dto.useraccount.AccountRegistrationRequest;
 import com.bakery.inventory.entity.OtpPurpose;
 import com.bakery.inventory.entity.Role;
+import com.bakery.inventory.entity.RoleName;
 import com.bakery.inventory.entity.UserAccount;
 import com.bakery.inventory.exception.BadRequestException;
 import com.bakery.inventory.exception.BusinessRuleException;
@@ -16,10 +17,15 @@ import com.bakery.inventory.exception.EmailNotVerifiedException;
 import com.bakery.inventory.exception.ResourceNotFoundException;
 import com.bakery.inventory.repository.RoleRepository;
 import com.bakery.inventory.repository.UserAccountRepository;
+import com.bakery.inventory.dto.auth.AuthSession;
 import com.bakery.inventory.security.CustomUserDetails;
+import com.bakery.inventory.security.TokenStore;
 import com.bakery.inventory.security.JwtService;
+import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.JwtException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -31,9 +37,6 @@ import java.util.Optional;
 @Service
 @RequiredArgsConstructor
 public class AuthServiceImpl implements AuthService {
-        private static final String ADMIN_ROLE = "ADMIN";
-        private static final String CUSTOMER_ROLE = "CUSTOMER";
-
         private final UserAccountRepository userAccountRepository;
         private final RoleRepository roleRepository;
         private final PasswordEncoder passwordEncoder;
@@ -42,6 +45,7 @@ public class AuthServiceImpl implements AuthService {
 
         private final AuthenticationManager authenticationManager;
         private final JwtService jwtService;
+        private final TokenStore tokenStore;
 
         @Override
         public void registerCustomer(AccountRegistrationRequest request) {
@@ -95,7 +99,7 @@ public class AuthServiceImpl implements AuthService {
                 }
 
                 Role inventoryManagerRole = roleRepository
-                                .findByName("INVENTORY_MANAGER")
+                                .findByName(RoleName.INVENTORY_MANAGER.name())
                                 .orElseThrow(() -> new ResourceNotFoundException(
                                                 "Inventory Manager role is not configured."));
 
@@ -114,7 +118,7 @@ public class AuthServiceImpl implements AuthService {
         }
 
         @Override
-        public LoginResponse login(LoginRequest request) {
+        public AuthSession login(LoginRequest request) {
                 String identifier = request.getUsernameOrEmail().trim();
 
                 if (identifier.contains("@")) {
@@ -134,14 +138,46 @@ public class AuthServiceImpl implements AuthService {
                                         "Your email is not verified. Please verify your email before logging in.");
                 }
 
-                String accessToken = jwtService.generateToken(userDetails);
+                return startSession(userDetails);
+        }
 
-                return new LoginResponse(
-                                accessToken,
+        @Override
+        @Transactional(readOnly = true)
+        public AuthSession refresh(String refreshToken) {
+                UserAccount user = tokenStore.consumeRefreshToken(refreshToken)
+                                .flatMap(userAccountRepository::findById)
+                                .filter(account -> account.isActive() && account.isEmailVerified())
+                                .orElseThrow(() -> new BadCredentialsException(
+                                                "Your session has expired. Please log in again."));
+
+                return startSession(new CustomUserDetails(user));
+        }
+
+        @Override
+        public void logout(String refreshToken, String accessToken) {
+                tokenStore.revokeRefreshToken(refreshToken);
+
+                if (accessToken == null) {
+                        return;
+                }
+
+                try {
+                        Claims claims = jwtService.parse(accessToken);
+                        tokenStore.revokeAccessToken(claims.getId(), claims.getExpiration().toInstant());
+                } catch (JwtException | IllegalArgumentException alreadyInvalid) {
+                        // Nothing to revoke.
+                }
+        }
+
+        private AuthSession startSession(CustomUserDetails userDetails) {
+                LoginResponse response = new LoginResponse(
+                                jwtService.generateToken(userDetails),
                                 "Bearer",
                                 jwtService.getExpirationInSeconds(),
                                 userDetails.getUsername(),
                                 userDetails.getRoleName());
+
+                return new AuthSession(response, tokenStore.issueRefreshToken(userDetails.getUserId()));
         }
 
         /**
@@ -206,7 +242,7 @@ public class AuthServiceImpl implements AuthService {
                                         "Email is already registered.");
                 }
 
-                Role customerRole = roleRepository.findByName(CUSTOMER_ROLE)
+                Role customerRole = roleRepository.findByName(RoleName.CUSTOMER.name())
                                 .orElseThrow(() -> new ResourceNotFoundException(
                                                 "Customer role is not configured."));
 
@@ -249,16 +285,9 @@ public class AuthServiceImpl implements AuthService {
                                 .orElseThrow(() -> new ResourceNotFoundException(
                                                 "User account not found."));
 
-                String roleName = user.getRole().getName();
-
-                if (ADMIN_ROLE.equals(roleName)) {
+                if (user.getRole().is(RoleName.ADMIN)) {
                         throw new BusinessRuleException(
                                         "The ADMIN account cannot be deleted.");
-                }
-
-                if (!CUSTOMER_ROLE.equals(roleName) && !"INVENTORY_MANAGER".equals(roleName)) {
-                        throw new BusinessRuleException(
-                                        "This account cannot be deleted.");
                 }
 
                 if (!user.isActive()) {
@@ -289,16 +318,9 @@ public class AuthServiceImpl implements AuthService {
                                 .orElseThrow(() -> new ResourceNotFoundException(
                                                 "User account not found."));
 
-                String roleName = user.getRole().getName();
-
-                if (ADMIN_ROLE.equals(roleName)) {
+                if (user.getRole().is(RoleName.ADMIN)) {
                         throw new BusinessRuleException(
                                         "The ADMIN account cannot be deleted.");
-                }
-
-                if (!CUSTOMER_ROLE.equals(roleName) && !"INVENTORY_MANAGER".equals(roleName)) {
-                        throw new BusinessRuleException(
-                                        "This account cannot be deleted.");
                 }
 
                 if (!user.isActive()) {
@@ -322,6 +344,7 @@ public class AuthServiceImpl implements AuthService {
                 user.setEmail(null);
 
                 userAccountRepository.save(user);
+                tokenStore.revokeAllSessions(user.getId());
         }
 
         // Unknown or inactive accounts return silently so the endpoint can't be used to probe for accounts.
@@ -359,6 +382,9 @@ public class AuthServiceImpl implements AuthService {
 
                 user.setPasswordHash(passwordEncoder.encode(request.getNewPassword()));
                 userAccountRepository.save(user);
+
+                // Whoever knew the old password may still hold tokens; sign every device out.
+                tokenStore.revokeAllSessions(user.getId());
         }
 
         private Optional<UserAccount> findByUsernameOrEmail(String usernameOrEmail) {

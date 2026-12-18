@@ -1,5 +1,6 @@
 package com.bakery.inventory.service;
 
+import com.bakery.inventory.dto.auth.AuthSession;
 import com.bakery.inventory.dto.auth.LoginRequest;
 import com.bakery.inventory.dto.auth.LoginResponse;
 import com.bakery.inventory.entity.Role;
@@ -9,6 +10,7 @@ import com.bakery.inventory.exception.BadRequestException;
 import com.bakery.inventory.exception.BusinessRuleException;
 import com.bakery.inventory.security.CustomUserDetails;
 import com.bakery.inventory.security.JwtService;
+import com.bakery.inventory.security.TokenStore;
 import com.bakery.inventory.entity.OtpPurpose;
 import com.bakery.inventory.repository.UserAccountRepository;
 import org.junit.jupiter.api.Test;
@@ -58,6 +60,9 @@ class AuthServiceImplTest {
 
         @Mock
         private PendingRegistrationStore pendingRegistrationStore;
+
+        @Mock
+        private TokenStore tokenStore;
 
         @InjectMocks
         private AuthServiceImpl authService;
@@ -111,7 +116,13 @@ class AuthServiceImplTest {
                 when(jwtService.getExpirationInSeconds())
                                 .thenReturn(3600L);
 
-                LoginResponse response = authService.login(request);
+                when(tokenStore.issueRefreshToken(1))
+                                .thenReturn("refresh-token");
+
+                AuthSession session = authService.login(request);
+                LoginResponse response = session.response();
+
+                assertEquals("refresh-token", session.refreshToken());
 
                 assertNotNull(response);
                 assertEquals("jwt-token", response.getAccessToken());

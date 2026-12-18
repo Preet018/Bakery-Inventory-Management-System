@@ -9,6 +9,8 @@ import com.bakery.inventory.entity.OrderStatus;
 
 import java.util.List;
 
+import com.bakery.inventory.entity.RoleName;
+
 public interface CustomerOrderService {
     CustomerOrderResponse createOrder(Integer userId, CustomerOrderCreateRequest request);
 
@@ -18,11 +20,9 @@ public interface CustomerOrderService {
     /** Customer view: own orders, without unfinished checkouts. */
     Page<CustomerOrderResponse> getMyOrders(Integer userId, Pageable pageable);
 
-    CustomerOrderResponse getOrderById(Integer id, Integer requestingUserId, String requestingRole);
-
-    CustomerOrderResponse updateOrderStatus(Integer id, OrderStatus status, String requestingRole);
+    CustomerOrderResponse getOrderById(Integer id, Integer requestingUserId, RoleName requestingRole);
 
     CustomerOrderResponse updateOrderStatus(Integer id, OrderStatus status);
 
-    CustomerOrderResponse cancelOrder(Integer id, Integer requestingUserId, String requestingRole);
+    CustomerOrderResponse cancelOrder(Integer id, Integer requestingUserId, RoleName requestingRole);
 }

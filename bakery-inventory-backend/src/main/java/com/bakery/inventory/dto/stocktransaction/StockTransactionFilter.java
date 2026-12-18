@@ -5,7 +5,7 @@ import org.springframework.format.annotation.DateTimeFormat;
 
 import java.time.LocalDate;
 
-/** Optional filters for stock history, bound from query parameters; null means "any". Dates are inclusive. */
+/** Optional filters for stock history, bound from query parameters; null means "any". Dates are inclusive UTC days. */
 public record StockTransactionFilter(
         Integer productId,
         Integer categoryId,

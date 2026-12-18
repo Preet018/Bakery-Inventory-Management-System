@@ -1,5 +1,6 @@
 package com.bakery.inventory.controller;
 
+import com.bakery.inventory.security.Access;
 import com.bakery.inventory.dto.dashboard.DashboardStatsResponse;
 import com.bakery.inventory.service.DashboardService;
 import lombok.RequiredArgsConstructor;
@@ -9,6 +10,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
+@Access.Staff
 @RequestMapping("/api/dashboard")
 @RequiredArgsConstructor
 public class DashboardController {

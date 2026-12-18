@@ -18,7 +18,8 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDateTime;
+import java.time.Clock;
+import java.time.Instant;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -31,6 +32,7 @@ public class InventoryServiceImpl implements InventoryService {
     private final StockTransactionRepository stockTransactionRepository;
     private final OrderItemRepository orderItemRepository;
     private final StockHolds stockHolds;
+    private final Clock clock;
 
 
     @Override
@@ -104,12 +106,12 @@ public class InventoryServiceImpl implements InventoryService {
 
     @Override
     public Page<InventoryResponse> getLowStockProducts(Pageable pageable) {
-        return mapPage(inventoryRepository.findLowStock(LocalDateTime.now(), pageable));
+        return mapPage(inventoryRepository.findLowStock(clock.instant(), pageable));
     }
 
     @Override
     public Page<InventoryResponse> getOutOfStockProducts(Pageable pageable) {
-        return mapPage(inventoryRepository.findOutOfStock(LocalDateTime.now(), pageable));
+        return mapPage(inventoryRepository.findOutOfStock(clock.instant(), pageable));
     }
 
     @Override
@@ -128,7 +130,7 @@ public class InventoryServiceImpl implements InventoryService {
     public boolean sellOrderStock(CustomerOrder order) {
         Map<OrderItem, Inventory> lockedItems = lockOrderItems(order);
 
-        boolean holdExpired = order.getExpiresAt() == null || !order.getExpiresAt().isAfter(LocalDateTime.now());
+        boolean holdExpired = order.getExpiresAt() == null || !order.getExpiresAt().isAfter(clock.instant());
 
         // A live hold is already counted against every other checkout, so the units are still there;
         // an expired hold is not, so the units must still be free of everyone else's holds.
@@ -204,7 +206,7 @@ public class InventoryServiceImpl implements InventoryService {
         transaction.setQuantity(quantityChange);
         transaction.setReason(reason);
         transaction.setOrder(order);
-        transaction.setCreatedAt(LocalDateTime.now());
+        transaction.setCreatedAt(clock.instant());
 
         stockTransactionRepository.save(transaction);
     }

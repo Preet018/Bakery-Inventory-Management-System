@@ -1,5 +1,6 @@
 package com.bakery.inventory.controller;
 
+import com.bakery.inventory.security.Access;
 import com.bakery.inventory.dto.savedaddress.SavedAddressCreateRequest;
 import com.bakery.inventory.dto.savedaddress.SavedAddressResponse;
 import com.bakery.inventory.dto.savedaddress.SavedAddressUpdateRequest;
@@ -17,6 +18,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
 @RestController
+@Access.Customer
 @RequestMapping("/api/addresses")
 @RequiredArgsConstructor
 @Validated

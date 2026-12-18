@@ -1,5 +1,6 @@
 package com.bakery.inventory.service;
 
+import java.time.Clock;
 import com.bakery.inventory.dto.inventory.InventoryResponse;
 import com.bakery.inventory.dto.inventory.StockAdjustmentRequest;
 import com.bakery.inventory.dto.inventory.StockDamageRequest;
@@ -16,13 +17,14 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
+import org.mockito.Spy;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import com.bakery.inventory.entity.CustomerOrder;
 import com.bakery.inventory.entity.OrderItem;
 import com.bakery.inventory.repository.OrderItemRepository;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import static org.junit.jupiter.api.Assertions.*;
@@ -43,6 +45,9 @@ class InventoryServiceImplTest {
 
     @Mock
     private StockHolds stockHolds;
+
+    @Spy
+    private Clock clock = Clock.systemUTC();
 
     @InjectMocks
     private InventoryServiceImpl inventoryService;
@@ -171,7 +176,7 @@ class InventoryServiceImplTest {
         verifyNoInteractions(stockTransactionRepository);
     }
 
-    private CustomerOrder orderWithItem(Inventory inventory, int quantity, LocalDateTime expiresAt) {
+    private CustomerOrder orderWithItem(Inventory inventory, int quantity, Instant expiresAt) {
         CustomerOrder order = new CustomerOrder();
         order.setId(500);
         order.setExpiresAt(expiresAt);
@@ -191,7 +196,7 @@ class InventoryServiceImplTest {
     @Test
     void sellOrderStock_shouldDeductStockForOrderWithLiveHold() {
         Inventory inventory = createInventory(1, 5);
-        CustomerOrder order = orderWithItem(inventory, 2, LocalDateTime.now().plusMinutes(10));
+        CustomerOrder order = orderWithItem(inventory, 2, Instant.now().plusSeconds(600));
 
         assertTrue(inventoryService.sellOrderStock(order));
 
@@ -208,7 +213,7 @@ class InventoryServiceImplTest {
     @Test
     void sellOrderStock_shouldRefuseExpiredOrderWhenOthersNowHoldTheStock() {
         Inventory inventory = createInventory(1, 5);
-        CustomerOrder order = orderWithItem(inventory, 2, LocalDateTime.now().minusMinutes(1));
+        CustomerOrder order = orderWithItem(inventory, 2, Instant.now().minusSeconds(60));
 
         when(stockHolds.heldByProduct(List.of(1))).thenReturn(Map.of(1, 4));
 

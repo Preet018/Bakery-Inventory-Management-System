@@ -3,7 +3,7 @@ package com.bakery.inventory.entity;
 import jakarta.persistence.*;
 import lombok.*;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 
 @Entity
 @Table(name = "stock_transaction")
@@ -35,5 +35,5 @@ public class StockTransaction {
     private CustomerOrder order;
 
     @Column(name = "created_at", nullable = false)
-    private LocalDateTime createdAt;
+    private Instant createdAt;
 }

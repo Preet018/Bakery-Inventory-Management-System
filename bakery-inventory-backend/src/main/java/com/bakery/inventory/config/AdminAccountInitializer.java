@@ -1,6 +1,7 @@
 package com.bakery.inventory.config;
 
 import com.bakery.inventory.entity.Role;
+import com.bakery.inventory.entity.RoleName;
 import com.bakery.inventory.entity.UserAccount;
 import com.bakery.inventory.repository.RoleRepository;
 import com.bakery.inventory.repository.UserAccountRepository;
@@ -31,14 +32,14 @@ public class AdminAccountInitializer implements CommandLineRunner {
     @Override
     public void run(String... args) {
         Role adminRole = roleRepository
-                .findByName("ADMIN")
+                .findByName(RoleName.ADMIN.name())
                 .orElseThrow(() ->
                         new IllegalStateException(
                                 "ADMIN role is not configured."
                         )
                 );
 
-        List<UserAccount> admins = userAccountRepository.findAllByRole_Name("ADMIN");
+        List<UserAccount> admins = userAccountRepository.findAllByRole_Name(RoleName.ADMIN.name());
 
         if (admins.size() > 1) {
             throw new IllegalStateException(

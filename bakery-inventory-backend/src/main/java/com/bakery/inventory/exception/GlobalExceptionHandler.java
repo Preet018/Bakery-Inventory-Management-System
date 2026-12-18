@@ -21,7 +21,7 @@ import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -120,7 +120,7 @@ public class GlobalExceptionHandler {
                 return buildResponse(
                                 HttpStatus.UNAUTHORIZED,
                                 "AUTHENTICATION_FAILED",
-                                "Invalid credentials or account is not eligible for authentication.",
+                                "Invalid credentials or session expired. Please log in.",
                                 null,
                                 request);
         }
@@ -375,7 +375,7 @@ public class GlobalExceptionHandler {
         private ResponseEntity<ErrorResponse> buildResponse(HttpStatus status, String error, String message,
                         Map<String, String> fieldErrors, HttpServletRequest request) {
                 ErrorResponse response = new ErrorResponse(
-                                LocalDateTime.now(),
+                                Instant.now(),
                                 status.value(),
                                 error,
                                 message,
