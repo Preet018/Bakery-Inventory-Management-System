@@ -10,7 +10,6 @@ USE bakery_inventory;
 SET FOREIGN_KEY_CHECKS = 0;
 
 TRUNCATE TABLE stock_transaction;
-TRUNCATE TABLE inventory_reservation;
 TRUNCATE TABLE payment;
 TRUNCATE TABLE order_item;
 TRUNCATE TABLE customer_order;
@@ -365,7 +364,7 @@ VALUES
 --   Product 3  -> exactly minimum stock
 --   Product 4  -> low stock
 --   Product 5  -> out of stock
---   Product 6  -> reserved stock
+--   Product 6  -> healthy stock
 --   Product 7  -> healthy stock
 --   Product 8  -> low stock
 --   Product 9  -> inactive product with remaining stock
@@ -376,20 +375,19 @@ INSERT INTO inventory
         id,
         product_id,
         quantity,
-        reserved_quantity,
         minimum_stock
     )
 VALUES
-    (1,  1,  40,  0, 10),
-    (2,  2,  25,  0, 10),
-    (3,  3,  10,  0, 10),
-    (4,  4,   5,  0, 10),
-    (5,  5,   0,  0,  5),
-    (6,  6,  20,  5,  5),
-    (7,  7,  30,  0, 10),
-    (8,  8,   8,  0, 10),
-    (9,  9,  12,  0,  5),
-    (10, 10, 50,  0, 10);
+    (1,    1,  40, 10),
+    (2,    2,  25, 10),
+    (3,    3,  10, 10),
+    (4,    4,   5, 10),
+    (5,    5,   0,  5),
+    (6,    6,  20,  5),
+    (7,    7,  30, 10),
+    (8,    8,   8, 10),
+    (9,    9,  12,  5),
+    (10,  10,  50, 10);
 
 
 -- =========================================================
@@ -701,74 +699,6 @@ VALUES
 
 
 -- =========================================================
--- 12. INVENTORY RESERVATIONS
--- =========================================================
--- CHANGE: Covers all reservation statuses.
---
--- Order 3 is PROCESSING -> converted reservation.
--- Order 4 is CONFIRMED -> active reservation.
--- Order 5 is PLACED -> active reservation.
--- Order 6 is CANCELLED -> released reservation.
-
-INSERT INTO inventory_reservation
-    (
-        id,
-        order_id,
-        product_id,
-        quantity,
-        reserved_at,
-        expires_at,
-        status
-    )
-VALUES
-    (
-        1,
-        3,
-        1,
-        1,
-        '2026-08-20 11:01:00',
-        '2026-08-20 12:01:00',
-        'CONVERTED'
-    ),
-    (
-        2,
-        4,
-        7,
-        2,
-        '2026-08-22 15:01:00',
-        '2026-08-22 16:01:00',
-        'ACTIVE'
-    ),
-    (
-        3,
-        4,
-        5,
-        1,
-        '2026-08-22 15:01:00',
-        '2026-08-22 16:00:00',
-        'ACTIVE'
-    ),
-    (
-        4,
-        5,
-        2,
-        2,
-        '2026-08-25 18:01:00',
-        '2026-08-25 19:01:00',
-        'ACTIVE'
-    ),
-    (
-        5,
-        6,
-        9,
-        1,
-        '2026-08-18 09:01:00',
-        '2026-08-18 10:01:00',
-        'RELEASED'
-    );
-
-
--- =========================================================
 -- 13. STOCK TRANSACTIONS
 -- =========================================================
 -- CHANGE: Covers every allowed transaction type:
@@ -929,7 +859,6 @@ SELECT
     p.price,
     p.is_active,
     i.quantity,
-    i.reserved_quantity,
     i.minimum_stock
 FROM product p
 JOIN inventory i

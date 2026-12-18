@@ -2,7 +2,7 @@
 
 Entity–relationship model of the Flyway migrations in
 [`db/migration`](../bakery-inventory-backend/src/main/resources/db/migration)
-(MySQL, schema `bakery_inventory`). 13 tables covering authentication, catalogue,
+(MySQL, schema `bakery_inventory`). 12 tables covering authentication, catalogue,
 inventory, ordering and payments. Short-lived auth data (OTPs, pending signups,
 deletion tokens) lives in Redis, not MySQL.
 
@@ -26,8 +26,6 @@ erDiagram
     product ||--o{ order_item : "ordered as"
     customer_order ||--o| payment : "paid by"
 
-    customer_order ||--o{ inventory_reservation : "holds"
-    product ||--o{ inventory_reservation : "reserved as"
 
     inventory ||--o{ stock_transaction : "logs"
     customer_order |o--o{ stock_transaction : "triggers"
@@ -99,7 +97,6 @@ erDiagram
         int id PK "AUTO_INCREMENT"
         int product_id FK "NOT NULL, UNIQUE — one row per product"
         int quantity "NOT NULL, DEFAULT 0 — CHECK >= 0"
-        int reserved_quantity "NOT NULL, DEFAULT 0 — CHECK 0 <= reserved <= quantity"
         int minimum_stock "NOT NULL, DEFAULT 0 — CHECK >= 0, low-stock threshold"
     }
 
@@ -118,6 +115,7 @@ erDiagram
         varchar_255 delivery_place_id "NULL"
         decimal_10_2 total_amount "NOT NULL — CHECK >= 0"
         varchar_30 order_status "NOT NULL — CHECK: 7 statuses"
+        datetime expires_at "NULL — unpaid order holds stock until then"
         datetime created_at "NOT NULL, DEFAULT NOW"
         datetime updated_at "NOT NULL, ON UPDATE NOW"
     }
@@ -144,16 +142,6 @@ erDiagram
         varchar_10 currency "NOT NULL, DEFAULT INR"
         datetime created_at "NOT NULL, DEFAULT NOW"
         datetime updated_at "NOT NULL, ON UPDATE NOW"
-    }
-
-    inventory_reservation {
-        int id PK "AUTO_INCREMENT"
-        int order_id FK "NOT NULL — RESTRICT on delete"
-        int product_id FK "NOT NULL — RESTRICT on delete"
-        int quantity "NOT NULL — CHECK > 0"
-        datetime reserved_at "NOT NULL, DEFAULT NOW"
-        datetime expires_at "NOT NULL — INDEXED with status"
-        varchar_30 status "NOT NULL — CHECK: ACTIVE/CONVERTED/RELEASED/EXPIRED"
     }
 
     stock_transaction {
@@ -184,10 +172,8 @@ erDiagram
 | 9 | `customer_order` | `order_item` | 1 : N | `order_id` | CASCADE | Order lines |
 | 10 | `product` | `order_item` | 1 : N | `product_id` | RESTRICT | |
 | 11 | `customer_order` | `payment` | 1 : 1 | `order_id` (UNIQUE) | RESTRICT | `uk_payment_order` enforces one payment per order |
-| 12 | `customer_order` | `inventory_reservation` | 1 : N | `order_id` | RESTRICT | `UNIQUE (order_id, product_id)` — one reservation per product per order |
-| 13 | `product` | `inventory_reservation` | 1 : N | `product_id` | RESTRICT | |
-| 14 | `inventory` | `stock_transaction` | 1 : N | `inventory_id` | RESTRICT | Full stock movement ledger |
-| 15 | `customer_order` | `stock_transaction` | 0..1 : N | `order_id` | RESTRICT | Nullable — manual adjustments have no order |
+| 12 | `inventory` | `stock_transaction` | 1 : N | `inventory_id` | RESTRICT | Full stock movement ledger |
+| 13 | `customer_order` | `stock_transaction` | 0..1 : N | `order_id` | RESTRICT | Nullable — manual adjustments have no order |
 
 `product` ↔ `customer_order` is effectively a many-to-many resolved by the
 `order_item` junction table (which carries its own attributes: quantity,
@@ -205,7 +191,6 @@ All foreign keys use `ON UPDATE CASCADE`, except `fk_order_saved_address`
 | `customer_order.order_status` | `PENDING_PAYMENT`, `PLACED`, `CONFIRMED`, `PROCESSING`, `READY`, `DELIVERED`, `CANCELLED` |
 | `payment.payment_method` | `NETBANKING`, `CREDIT_CARD`, `DEBIT_CARD` |
 | `payment.payment_status` | `PENDING`, `PAID`, `FAILED`, `REQUIRES_REFUND`, `REFUNDED` |
-| `inventory_reservation.status` | `ACTIVE`, `CONVERTED`, `RELEASED`, `EXPIRED` |
 | `stock_transaction.type` | `PURCHASE`, `SALE`, `SUPPLIER_RETURN`, `DAMAGE`, `ADJUSTMENT`, `CANCEL` |
 | `role.name` (seeded) | `ADMIN`, `INVENTORY_MANAGER`, `CUSTOMER` |
 
@@ -229,7 +214,6 @@ flowchart LR
     subgraph STOCK["Inventory"]
         product --> inventory
         inventory --> stock_transaction
-        inventory_reservation
     end
 
     subgraph ORD["Ordering & Payments"]
@@ -240,8 +224,6 @@ flowchart LR
     user_account --> customer_order
     saved_address -.-> customer_order
     product --> order_item
-    customer_order --> inventory_reservation
-    product --> inventory_reservation
     customer_order -.-> stock_transaction
 ```
 
@@ -255,12 +237,12 @@ flowchart LR
   rewrites the delivery details of a historical order — the FK just goes `NULL`.
 - **Price snapshotting.** `order_item.unit_price` and `subtotal` freeze the price
   at order time, so later changes to `product.price` don't restate past orders.
-- **Two-phase stock.** `inventory.quantity` is physical stock and
-  `reserved_quantity` is the soft-held portion, guarded by
-  `CHECK (reserved_quantity <= quantity)`. `inventory_reservation` rows hold
-  stock for a pending order until `expires_at`; the index
-  `idx_reservation_status_expires (status, expires_at)` supports the sweeper
-  that expires stale holds.
+- **Stock holds without a reservation table.** `inventory.quantity` is physical
+  stock. An unpaid (`PENDING_PAYMENT`) order holds its `order_item` quantities
+  until `customer_order.expires_at`; available stock is `quantity` minus those
+  holds, summed under the inventory row lock at checkout. A hold ends by itself
+  when the order is paid, cancelled or expires, so no job has to release it.
+  `idx_customer_order_status_expires (order_status, expires_at)` serves the sum.
 - **Auditability.** `stock_transaction` is an append-only ledger of every stock
   movement, with a signed `quantity` (`CHECK (quantity <> 0)`) and an optional
   `order_id` linking sales and cancellations back to their order.
@@ -274,6 +256,6 @@ flowchart LR
 
 | Index | Table | Columns |
 |---|---|---|
-| `idx_reservation_status_expires` | `inventory_reservation` | `(status, expires_at)` |
 | `idx_payment_provider_order` | `payment` | `(provider_order_id)` |
 | `idx_customer_order_user_status` | `customer_order` | `(user_id, order_status)` |
+| `idx_customer_order_status_expires` | `customer_order` | `(order_status, expires_at)` |

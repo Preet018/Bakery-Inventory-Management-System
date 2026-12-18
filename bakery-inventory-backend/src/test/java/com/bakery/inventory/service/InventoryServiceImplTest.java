@@ -19,6 +19,12 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import com.bakery.inventory.entity.CustomerOrder;
+import com.bakery.inventory.entity.OrderItem;
+import com.bakery.inventory.repository.OrderItemRepository;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Map;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
@@ -32,13 +38,18 @@ class InventoryServiceImplTest {
     @Mock
     private StockTransactionRepository stockTransactionRepository;
 
+    @Mock
+    private OrderItemRepository orderItemRepository;
+
+    @Mock
+    private StockHolds stockHolds;
+
     @InjectMocks
     private InventoryServiceImpl inventoryService;
 
     private Inventory createInventory(
             int productId,
-            int quantity,
-            int reservedQuantity
+            int quantity
     ) {
         Product product = new Product();
         product.setId(productId);
@@ -47,7 +58,6 @@ class InventoryServiceImplTest {
         inventory.setId(1);
         inventory.setProduct(product);
         inventory.setQuantity(quantity);
-        inventory.setReservedQuantity(reservedQuantity);
         inventory.setMinimumStock(10);
 
         return inventory;
@@ -56,7 +66,7 @@ class InventoryServiceImplTest {
     @Test
     void purchaseStock_shouldIncreaseQuantity() {
         Inventory inventory =
-                createInventory(1, 50, 10);
+                createInventory(1, 50);
 
         StockPurchaseRequest request =
                 new StockPurchaseRequest(
@@ -69,6 +79,9 @@ class InventoryServiceImplTest {
 
         when(inventoryRepository.save(inventory))
                 .thenReturn(inventory);
+
+        when(stockHolds.held(1))
+                .thenReturn(10);
 
         InventoryResponse response =
                 inventoryService.purchaseStock(1, request);
@@ -96,7 +109,7 @@ class InventoryServiceImplTest {
     @Test
     void recordDamage_shouldThrowException_whenStockBecomesNegative() {
         Inventory inventory =
-                createInventory(1, 5, 0);
+                createInventory(1, 5);
 
         StockDamageRequest request =
                 new StockDamageRequest(
@@ -125,9 +138,9 @@ class InventoryServiceImplTest {
     }
 
     @Test
-    void adjustStock_shouldRejectQuantityBelowReservedStock() {
+    void adjustStock_shouldRejectQuantityBelowStockHeldByUnpaidOrders() {
         Inventory inventory =
-                createInventory(1, 50, 30);
+                createInventory(1, 50);
 
         StockAdjustmentRequest request =
                 new StockAdjustmentRequest(
@@ -138,6 +151,9 @@ class InventoryServiceImplTest {
         when(inventoryRepository.findByProductIdForUpdate(1))
                 .thenReturn(java.util.Optional.of(inventory));
 
+        when(stockHolds.held(1))
+                .thenReturn(30);
+
         BusinessRuleException exception =
                 assertThrows(
                         BusinessRuleException.class,
@@ -145,7 +161,7 @@ class InventoryServiceImplTest {
                 );
 
         assertEquals(
-                "Adjusted stock cannot be less than reserved stock for product id: 1",
+                "Adjusted stock cannot be less than stock held by unpaid orders for product id: 1",
                 exception.getMessage()
         );
 
@@ -153,5 +169,67 @@ class InventoryServiceImplTest {
                 .save(any(Inventory.class));
 
         verifyNoInteractions(stockTransactionRepository);
+    }
+
+    private CustomerOrder orderWithItem(Inventory inventory, int quantity, LocalDateTime expiresAt) {
+        CustomerOrder order = new CustomerOrder();
+        order.setId(500);
+        order.setExpiresAt(expiresAt);
+
+        OrderItem item = new OrderItem();
+        item.setOrder(order);
+        item.setProduct(inventory.getProduct());
+        item.setQuantity(quantity);
+
+        when(orderItemRepository.findByOrderId(500)).thenReturn(List.of(item));
+        when(inventoryRepository.findByProductIdForUpdate(inventory.getProduct().getId()))
+                .thenReturn(java.util.Optional.of(inventory));
+
+        return order;
+    }
+
+    @Test
+    void sellOrderStock_shouldDeductStockForOrderWithLiveHold() {
+        Inventory inventory = createInventory(1, 5);
+        CustomerOrder order = orderWithItem(inventory, 2, LocalDateTime.now().plusMinutes(10));
+
+        assertTrue(inventoryService.sellOrderStock(order));
+
+        assertEquals(3, inventory.getQuantity());
+
+        ArgumentCaptor<StockTransaction> captor = ArgumentCaptor.forClass(StockTransaction.class);
+        verify(stockTransactionRepository).save(captor.capture());
+        assertEquals(StockTransactionType.SALE, captor.getValue().getType());
+        assertEquals(-2, captor.getValue().getQuantity());
+        assertSame(order, captor.getValue().getOrder());
+        verifyNoInteractions(stockHolds);
+    }
+
+    @Test
+    void sellOrderStock_shouldRefuseExpiredOrderWhenOthersNowHoldTheStock() {
+        Inventory inventory = createInventory(1, 5);
+        CustomerOrder order = orderWithItem(inventory, 2, LocalDateTime.now().minusMinutes(1));
+
+        when(stockHolds.heldByProduct(List.of(1))).thenReturn(Map.of(1, 4));
+
+        assertFalse(inventoryService.sellOrderStock(order));
+
+        assertEquals(5, inventory.getQuantity());
+        verifyNoInteractions(stockTransactionRepository);
+    }
+
+    @Test
+    void restockCancelledOrder_shouldPutStockBackWithCancelTransaction() {
+        Inventory inventory = createInventory(1, 5);
+        CustomerOrder order = orderWithItem(inventory, 2, null);
+
+        inventoryService.restockCancelledOrder(order);
+
+        assertEquals(7, inventory.getQuantity());
+
+        ArgumentCaptor<StockTransaction> captor = ArgumentCaptor.forClass(StockTransaction.class);
+        verify(stockTransactionRepository).save(captor.capture());
+        assertEquals(StockTransactionType.CANCEL, captor.getValue().getType());
+        assertEquals(2, captor.getValue().getQuantity());
     }
 }

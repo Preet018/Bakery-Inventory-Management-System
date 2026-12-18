@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate, useLocation, Link, Navigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { useCart } from '../../context/CartContext';
@@ -63,6 +63,13 @@ export const CheckoutPage = () => {
   const [error, setError] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [processingStatus, setProcessingStatus] = useState(null); // 'creating_order' | 'awaiting_payment' | 'verifying_payment'
+
+  // An unpaid order holds its stock until it expires, so a retry pays for the same order instead of
+  // creating (and holding stock for) another one. Changing the cart or delivery details starts fresh.
+  const pendingOrderRef = useRef(null);
+  useEffect(() => {
+    pendingOrderRef.current = null;
+  }, [cartItems, selectedAddressId, contactPhoneNumber]);
 
   // Fetch saved addresses for the authenticated customer
   const fetchAddresses = useCallback(async () => {
@@ -165,7 +172,10 @@ export const CheckoutPage = () => {
         })),
       };
 
-      createdOrder = await orderService.createOrder(orderPayload);
+      const pendingOrder = pendingOrderRef.current;
+      const pendingOrderStillHeld = pendingOrder?.expiresAt && new Date(pendingOrder.expiresAt) > new Date();
+      createdOrder = pendingOrderStillHeld ? pendingOrder : await orderService.createOrder(orderPayload);
+      pendingOrderRef.current = createdOrder;
       const payment = createdOrder.payment;
 
       if (!payment || !payment.id) {
@@ -305,6 +315,7 @@ export const CheckoutPage = () => {
               state: { orderPlaced: true, orderId: createdOrder.id, paymentSuccess: true },
             });
           } catch (verifyErr) {
+            pendingOrderRef.current = null;
             console.error('Payment verification failed:', verifyErr);
             const verifyMsg =
               getErrorMessage(verifyErr, 'Payment verification failed. If your account was debited, please contact support with Order ID #' + createdOrder.id);
@@ -324,19 +335,12 @@ export const CheckoutPage = () => {
       };
 
       // Step 5: Open Razorpay Checkout modal
-      const onPaymentFailed = async (failureResponse) => {
+      // A failed attempt is not final: Razorpay lets the customer retry, so the order stays open.
+      const onPaymentFailed = (failureResponse) => {
         setSubmitting(false);
         setProcessingStatus(null);
         const errorDesc = failureResponse?.error?.description || 'Payment was declined by your bank or gateway.';
         setError(`Payment Failed: ${errorDesc}. You can choose another payment method and try again.`);
-
-        try {
-          if (paymentId) {
-            await paymentService.markAsFailed(paymentId);
-          }
-        } catch (failErr) {
-          console.warn('Failed to record payment failure on server:', failErr);
-        }
       };
 
       await razorpayService.openRazorpayCheckout(options, onPaymentFailed);

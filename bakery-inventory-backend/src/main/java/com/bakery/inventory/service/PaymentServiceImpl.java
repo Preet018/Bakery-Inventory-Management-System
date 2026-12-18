@@ -5,24 +5,30 @@ import com.bakery.inventory.dto.payment.PaymentVerificationRequest;
 import com.bakery.inventory.entity.*;
 import com.bakery.inventory.exception.BadRequestException;
 import com.bakery.inventory.exception.BusinessRuleException;
+import com.bakery.inventory.exception.PaymentRefundRequiredException;
 import com.bakery.inventory.exception.ResourceNotFoundException;
 import com.bakery.inventory.repository.CustomerOrderRepository;
 import com.bakery.inventory.repository.PaymentRepository;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class PaymentServiceImpl implements PaymentService {
     private static final String PAYMENT_PROVIDER = "RAZORPAY";
     private static final String PAYMENT_CURRENCY = "INR";
 
-    private final InventoryReservationService inventoryReservationService;
+    private final InventoryService inventoryService;
+    private final ApplicationEventPublisher eventPublisher;
     private final PaymentGateway paymentGateway;
     private final PaymentRepository paymentRepository;
     private final CustomerOrderRepository customerOrderRepository;
@@ -79,7 +85,7 @@ public class PaymentServiceImpl implements PaymentService {
     }
 
     @Override
-    @Transactional
+    @Transactional(noRollbackFor = PaymentRefundRequiredException.class)
     public PaymentResponse verifyAndConfirmPayment(Integer paymentId, PaymentVerificationRequest request, Integer requestingUserId, String requestingRole) {
         Payment payment = findForUpdate(paymentId);
 
@@ -87,12 +93,6 @@ public class PaymentServiceImpl implements PaymentService {
 
         if (payment.getPaymentStatus() == PaymentStatus.PAID) {
             return mapToResponse(payment, null);
-        }
-
-        if (payment.getPaymentStatus() == PaymentStatus.FAILED) {
-            throw new BusinessRuleException(
-                    "Failed payment cannot be confirmed"
-            );
         }
 
         if (!payment.getProviderOrderId().equals(request.getRazorpayOrderId())) {
@@ -116,16 +116,9 @@ public class PaymentServiceImpl implements PaymentService {
             );
         }
 
-        payment.setProviderPaymentId(request.getRazorpayPaymentId());
         payment.setProviderSignature(request.getRazorpaySignature());
-        payment.setUpdatedAt(LocalDateTime.now());
 
-        paymentRepository.save(payment);
-
-        return confirmPayment(
-                payment,
-                request.getRazorpayPaymentId()
-        );
+        return confirmPayment(payment, request.getRazorpayPaymentId());
     }
 
     @Override
@@ -135,15 +128,11 @@ public class PaymentServiceImpl implements PaymentService {
 
         assertCanAccess(payment, requestingUserId, requestingRole);
 
-        return fail(payment);
-    }
-
-    private PaymentResponse fail(Payment payment) {
         if (payment.getPaymentStatus() == PaymentStatus.FAILED) {
             return mapToResponse(payment, null);
         }
 
-        if (payment.getPaymentStatus() == PaymentStatus.PAID) {
+        if (payment.getPaymentStatus() != PaymentStatus.PENDING) {
             throw new BusinessRuleException(
                     "Paid payment cannot be marked as failed"
             );
@@ -151,20 +140,12 @@ public class PaymentServiceImpl implements PaymentService {
 
         CustomerOrder order = payment.getOrder();
 
-        if (order.getOrderStatus() == OrderStatus.CONFIRMED) {
-            throw new BusinessRuleException(
-                    "Payment cannot be marked as failed for a confirmed order"
-            );
-        }
-
-        if (order.getOrderStatus() == OrderStatus.PENDING_PAYMENT || order.getOrderStatus() == OrderStatus.PLACED) {
-            inventoryReservationService.releaseByOrderId(order.getId());
-
+        // Cancelling the unpaid order is what ends its stock hold.
+        if (order.getOrderStatus() == OrderStatus.PENDING_PAYMENT) {
             order.setOrderStatus(OrderStatus.CANCELLED);
             order.setUpdatedAt(LocalDateTime.now());
 
             customerOrderRepository.save(order);
-
         } else if (order.getOrderStatus() != OrderStatus.CANCELLED) {
             throw new BusinessRuleException(
                     "Payment cannot be marked as failed for order status: " + order.getOrderStatus()
@@ -174,34 +155,29 @@ public class PaymentServiceImpl implements PaymentService {
         payment.setPaymentStatus(PaymentStatus.FAILED);
         payment.setUpdatedAt(LocalDateTime.now());
 
-        Payment updatedPayment = paymentRepository.save(payment);
+        return mapToResponse(paymentRepository.save(payment), null);
+    }
 
-        return mapToResponse(updatedPayment, null);
+    @Override
+    @Transactional(noRollbackFor = PaymentRefundRequiredException.class)
+    public void processWebhookPaymentCaptured(String razorpayOrderId, String razorpayPaymentId) {
+        Payment payment = paymentRepository.findByProviderOrderId(razorpayOrderId).orElse(null);
+
+        if (payment == null) {
+            log.warn("Razorpay capture for unknown order {}", razorpayOrderId);
+            return;
+        }
+
+        confirmPayment(findForUpdate(payment.getId()), razorpayPaymentId);
     }
 
     @Override
     @Transactional
-    public void processWebhookPaymentCaptured(String razorpayOrderId, String razorpayPaymentId, String razorpaySignature) {
-        paymentRepository.findByProviderOrderId(razorpayOrderId).ifPresent(payment -> {
-            if (payment.getPaymentStatus() == PaymentStatus.PAID) {
-                return;
-            }
-            payment.setProviderPaymentId(razorpayPaymentId);
-            payment.setProviderSignature(razorpaySignature);
+    public void processWebhookRefundProcessed(String razorpayPaymentId) {
+        paymentRepository.findByProviderPaymentId(razorpayPaymentId).ifPresent(payment -> {
+            payment.setPaymentStatus(PaymentStatus.REFUNDED);
             payment.setUpdatedAt(LocalDateTime.now());
             paymentRepository.save(payment);
-            confirmPayment(payment, razorpayPaymentId);
-        });
-    }
-
-    @Override
-    @Transactional
-    public void processWebhookPaymentFailed(String razorpayOrderId, String razorpayPaymentId) {
-        paymentRepository.findByProviderOrderId(razorpayOrderId).ifPresent(payment -> {
-            if (payment.getPaymentStatus() == PaymentStatus.FAILED || payment.getPaymentStatus() == PaymentStatus.PAID) {
-                return;
-            }
-            fail(findForUpdate(payment.getId()));
         });
     }
 
@@ -223,8 +199,9 @@ public class PaymentServiceImpl implements PaymentService {
         }
     }
 
+    /** Runs in its own transaction because it is called after the cancelling transaction has committed. */
     @Override
-    @Transactional
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public PaymentResponse refundPayment(Integer orderId) {
         Payment payment = paymentRepository.findByOrderIdForUpdate(orderId)
                 .orElse(null);
@@ -233,17 +210,14 @@ public class PaymentServiceImpl implements PaymentService {
             return null;
         }
 
-        // Idempotency check: If already refunded, return without duplicating
-        if (payment.getPaymentStatus() == PaymentStatus.REFUNDED) {
+        boolean refundable = payment.getPaymentStatus() == PaymentStatus.PAID
+                || payment.getPaymentStatus() == PaymentStatus.REQUIRES_REFUND;
+
+        if (!refundable || payment.getProviderPaymentId() == null) {
             return mapToResponse(payment, null);
         }
 
-        // Only PAID payments with captured providerPaymentId require Razorpay refund
-        if (payment.getPaymentStatus() != PaymentStatus.PAID || payment.getProviderPaymentId() == null) {
-            return mapToResponse(payment, null);
-        }
-
-        // Initiate Razorpay external refund with deterministic receipt and API idempotency key
+        // Deterministic receipt and idempotency key, so a retried refund never pays out twice.
         String receipt = "REFUND_ORDER_" + orderId;
         String idempotencyKey = "ORDER_" + orderId + "_PAYMENT_" + payment.getProviderPaymentId() + "_REFUND";
         PaymentGatewayRefund refundResult = paymentGateway.initiateRefund(
@@ -255,12 +229,6 @@ public class PaymentServiceImpl implements PaymentService {
         );
 
         if (!refundResult.isSuccessful()) {
-            if ("pending".equalsIgnoreCase(refundResult.getStatus())) {
-                throw new BusinessRuleException(
-                        "Razorpay refund for order #" + orderId + " is currently pending processing. " +
-                        "The order cannot be cancelled until Razorpay confirms the refund is completed."
-                );
-            }
             throw new BusinessRuleException(
                     "Razorpay refund could not be completed for order #" + orderId + ". Status: " + refundResult.getStatus()
             );
@@ -268,52 +236,54 @@ public class PaymentServiceImpl implements PaymentService {
 
         payment.setPaymentStatus(PaymentStatus.REFUNDED);
         payment.setUpdatedAt(LocalDateTime.now());
-        Payment savedPayment = paymentRepository.save(payment);
 
-        return mapToResponse(savedPayment, null);
+        return mapToResponse(paymentRepository.save(payment), null);
     }
 
+    /**
+     * Razorpay has captured the money. The customer gets either the order or a refund: if the order was
+     * cancelled, or its hold expired and an item sold out meanwhile, the refund state is saved and the
+     * refund itself runs after commit.
+     */
     private PaymentResponse confirmPayment(Payment payment, String providerPaymentId) {
-        CustomerOrder order = payment.getOrder();
+        PaymentStatus status = payment.getPaymentStatus();
 
-        if (order.getOrderStatus() != OrderStatus.PENDING_PAYMENT && order.getOrderStatus() != OrderStatus.PLACED) {
-            // CHANGE: Idempotency check returns existing payment response if already confirmed/placed
-            if ((order.getOrderStatus() == OrderStatus.PLACED || order.getOrderStatus() == OrderStatus.CONFIRMED) && payment.getPaymentStatus() == PaymentStatus.PAID) {
-                return mapToResponse(payment, providerPaymentId);
-            }
-            throw new BusinessRuleException(
-                    "Only pending or placed orders can be confirmed by payment. Current status: " + order.getOrderStatus()
-            );
+        // The browser and the webhook both report the same capture; whichever arrives second is a no-op.
+        if (status == PaymentStatus.PAID || status == PaymentStatus.REQUIRES_REFUND || status == PaymentStatus.REFUNDED) {
+            return mapToResponse(payment, null);
         }
 
-        try {
-            inventoryReservationService.convertByOrderId(order.getId());
-        } catch (BusinessRuleException ex) {
-            payment.setPaymentStatus(PaymentStatus.REQUIRES_REFUND);
-            payment.setProviderPaymentId(providerPaymentId);
-            payment.setUpdatedAt(LocalDateTime.now());
-            paymentRepository.save(payment);
+        CustomerOrder order = payment.getOrder();
+        LocalDateTime now = LocalDateTime.now();
 
-            order.setOrderStatus(OrderStatus.CANCELLED);
-            order.setUpdatedAt(LocalDateTime.now());
+        payment.setProviderPaymentId(providerPaymentId);
+        payment.setUpdatedAt(now);
+        order.setUpdatedAt(now);
+
+        if (order.getOrderStatus() == OrderStatus.PENDING_PAYMENT && inventoryService.sellOrderStock(order)) {
+            payment.setPaymentStatus(PaymentStatus.PAID);
+            order.setOrderStatus(OrderStatus.PLACED);
+
+            paymentRepository.save(payment);
             customerOrderRepository.save(order);
 
-            throw new BusinessRuleException("Payment captured after reservation expired. Flagged for refund: " + ex.getMessage());
+            return mapToResponse(payment, null);
         }
 
-        payment.setPaymentStatus(PaymentStatus.PAID);
-        payment.setProviderPaymentId(providerPaymentId);
-        payment.setUpdatedAt(LocalDateTime.now());
+        payment.setPaymentStatus(PaymentStatus.REQUIRES_REFUND);
+        if (order.getOrderStatus() == OrderStatus.PENDING_PAYMENT) {
+            order.setOrderStatus(OrderStatus.CANCELLED);
+        }
 
         paymentRepository.save(payment);
-
-        // CHANGE: Successfully paid order transitions to PLACED so it can be managed/cancelled before kitchen confirmation
-        order.setOrderStatus(OrderStatus.PLACED);
-        order.setUpdatedAt(LocalDateTime.now());
-
         customerOrderRepository.save(order);
 
-        return mapToResponse(payment, providerPaymentId);
+        eventPublisher.publishEvent(new RefundRequestedEvent(order.getId()));
+
+        throw new PaymentRefundRequiredException(
+                "Your payment was received, but order #" + order.getId()
+                        + " can no longer be fulfilled because it was cancelled or an item sold out. A full refund has been started."
+        );
     }
 
     private PaymentResponse mapToResponse(Payment payment, String providerKeyId) {

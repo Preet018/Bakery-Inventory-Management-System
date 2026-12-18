@@ -13,9 +13,9 @@ public interface PaymentService {
 
     PaymentResponse markAsFailed(Integer paymentId, Integer requestingUserId, String requestingRole);
 
-    void processWebhookPaymentCaptured(String razorpayOrderId, String razorpayPaymentId, String razorpaySignature);
+    void processWebhookPaymentCaptured(String razorpayOrderId, String razorpayPaymentId);
 
-    void processWebhookPaymentFailed(String razorpayOrderId, String razorpayPaymentId);
+    void processWebhookRefundProcessed(String razorpayPaymentId);
 
     PaymentResponse refundPayment(Integer orderId);
 }

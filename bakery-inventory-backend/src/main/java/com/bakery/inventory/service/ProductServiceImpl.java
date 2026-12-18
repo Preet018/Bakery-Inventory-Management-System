@@ -19,6 +19,7 @@ import org.springframework.web.multipart.MultipartFile;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 @Service
 @RequiredArgsConstructor
@@ -31,6 +32,7 @@ public class ProductServiceImpl implements ProductService {
     private final InventoryRepository inventoryRepository;
     private final ProductImageRepository productImageRepository;
     private final ImageStorageService imageStorageService;
+    private final StockHolds stockHolds;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -105,9 +107,12 @@ public class ProductServiceImpl implements ProductService {
 
     @Override
     public List<ProductResponse> getAllProducts() {
-        return productRepository.findAll()
-                .stream()
-                .map(this::mapToResponse)
+        List<Product> products = productRepository.findAll();
+
+        Map<Integer, Integer> held = stockHolds.heldByProduct(products.stream().map(Product::getId).toList());
+
+        return products.stream()
+                .map(product -> mapToResponse(product, held.getOrDefault(product.getId(), 0)))
                 .toList();
     }
 
@@ -292,6 +297,10 @@ public class ProductServiceImpl implements ProductService {
     }
 
     private ProductResponse mapToResponse(Product product) {
+        return mapToResponse(product, stockHolds.held(product.getId()));
+    }
+
+    private ProductResponse mapToResponse(Product product, int held) {
         List<ProductImageResponse> images = productImageRepository
                         .findByProductId(
                                 product.getId()
@@ -300,9 +309,9 @@ public class ProductServiceImpl implements ProductService {
                         .map(this::mapToImageResponse)
                         .toList();
 
-        // CHANGE: Calculate availableQuantity (quantity - reservedQuantity) for stock checks (Issue #07)
+        // Units customers can still buy: stock minus what unpaid orders hold.
         Integer availableQuantity = inventoryRepository.findByProductId(product.getId())
-                .map(inv -> Math.max(0, inv.getQuantity() - inv.getReservedQuantity()))
+                .map(inv -> StockHolds.available(inv, held))
                 .orElse(0);
 
         return new ProductResponse(

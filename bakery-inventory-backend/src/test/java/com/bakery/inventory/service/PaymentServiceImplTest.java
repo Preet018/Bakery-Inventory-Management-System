@@ -7,7 +7,11 @@ import com.bakery.inventory.entity.Payment;
 import com.bakery.inventory.entity.PaymentMethod;
 import com.bakery.inventory.entity.PaymentStatus;
 import com.bakery.inventory.entity.UserAccount;
+import com.bakery.inventory.dto.payment.PaymentGatewayRefund;
+import com.bakery.inventory.dto.payment.PaymentGatewayVerification;
+import com.bakery.inventory.dto.payment.PaymentVerificationRequest;
 import com.bakery.inventory.exception.BusinessRuleException;
+import com.bakery.inventory.exception.PaymentRefundRequiredException;
 import com.bakery.inventory.repository.CustomerOrderRepository;
 import com.bakery.inventory.repository.PaymentRepository;
 import org.junit.jupiter.api.Test;
@@ -15,6 +19,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.access.AccessDeniedException;
 
 import java.math.BigDecimal;
@@ -28,7 +33,10 @@ import static org.mockito.Mockito.*;
 class PaymentServiceImplTest {
 
     @Mock
-    private InventoryReservationService inventoryReservationService;
+    private InventoryService inventoryService;
+
+    @Mock
+    private ApplicationEventPublisher eventPublisher;
 
     @Mock
     private PaymentGateway paymentGateway;
@@ -123,11 +131,11 @@ class PaymentServiceImplTest {
     }
 
     @Test
-    void markAsFailed_shouldCancelPlacedOrderAndReleaseReservation() {
+    void markAsFailed_shouldCancelUnpaidOrder() {
         CustomerOrder order =
                 createOrder(
                         100,
-                        OrderStatus.PLACED
+                        OrderStatus.PENDING_PAYMENT
                 );
 
         Payment payment =
@@ -156,9 +164,6 @@ class PaymentServiceImplTest {
                 PaymentStatus.FAILED,
                 payment.getPaymentStatus()
         );
-
-        verify(inventoryReservationService)
-                .releaseByOrderId(100);
 
         verify(customerOrderRepository)
                 .save(order);
@@ -219,7 +224,7 @@ class PaymentServiceImplTest {
 
         assertEquals(PaymentStatus.PENDING, payment.getPaymentStatus());
         verify(paymentRepository, never()).save(any(Payment.class));
-        verifyNoInteractions(inventoryReservationService);
+        verifyNoInteractions(inventoryService);
     }
 
     @Test
@@ -238,5 +243,92 @@ class PaymentServiceImplTest {
         );
 
         assertEquals(1, paymentService.getPaymentByOrderId(100, OWNER_ID + 1, "ADMIN").getId());
+    }
+
+    private Payment capturedPaymentFor(CustomerOrder order, PaymentStatus status) {
+        Payment payment = new Payment();
+        payment.setId(1);
+        payment.setOrder(order);
+        payment.setPaymentStatus(status);
+        payment.setProviderOrderId("order_rzp_1");
+        payment.setAmount(new BigDecimal("500.00"));
+        payment.setCurrency("INR");
+
+        when(paymentRepository.findByIdForUpdate(1)).thenReturn(Optional.of(payment));
+        when(paymentGateway.verifyPayment("order_rzp_1", "pay_1", "sig", new BigDecimal("500.00"), "INR"))
+                .thenReturn(new PaymentGatewayVerification("pay_1", true));
+
+        return payment;
+    }
+
+    private static PaymentVerificationRequest verification() {
+        return new PaymentVerificationRequest("pay_1", "order_rzp_1", "sig");
+    }
+
+    @Test
+    void verifyAndConfirmPayment_shouldPlaceOrderWhenStockIsSold() {
+        CustomerOrder order = createOrder(100, OrderStatus.PENDING_PAYMENT);
+        Payment payment = capturedPaymentFor(order, PaymentStatus.PENDING);
+
+        when(inventoryService.sellOrderStock(order)).thenReturn(true);
+
+        paymentService.verifyAndConfirmPayment(1, verification(), OWNER_ID, "CUSTOMER");
+
+        assertEquals(PaymentStatus.PAID, payment.getPaymentStatus());
+        assertEquals("pay_1", payment.getProviderPaymentId());
+        assertEquals(OrderStatus.PLACED, order.getOrderStatus());
+        verifyNoInteractions(eventPublisher);
+    }
+
+    @Test
+    void verifyAndConfirmPayment_shouldRecordRefundWhenHeldStockIsGone() {
+        CustomerOrder order = createOrder(100, OrderStatus.PENDING_PAYMENT);
+        Payment payment = capturedPaymentFor(order, PaymentStatus.PENDING);
+
+        when(inventoryService.sellOrderStock(order)).thenReturn(false);
+
+        assertThrows(PaymentRefundRequiredException.class,
+                () -> paymentService.verifyAndConfirmPayment(1, verification(), OWNER_ID, "CUSTOMER"));
+
+        // Saved before the exception; the method is marked to commit despite it.
+        assertEquals(PaymentStatus.REQUIRES_REFUND, payment.getPaymentStatus());
+        assertEquals("pay_1", payment.getProviderPaymentId());
+        assertEquals(OrderStatus.CANCELLED, order.getOrderStatus());
+        verify(paymentRepository).save(payment);
+        verify(eventPublisher).publishEvent(new RefundRequestedEvent(100));
+    }
+
+    @Test
+    void verifyAndConfirmPayment_shouldRefundCaptureForAlreadyCancelledOrder() {
+        CustomerOrder order = createOrder(100, OrderStatus.CANCELLED);
+        Payment payment = capturedPaymentFor(order, PaymentStatus.FAILED);
+
+        assertThrows(PaymentRefundRequiredException.class,
+                () -> paymentService.verifyAndConfirmPayment(1, verification(), OWNER_ID, "CUSTOMER"));
+
+        assertEquals(PaymentStatus.REQUIRES_REFUND, payment.getPaymentStatus());
+        verify(inventoryService, never()).sellOrderStock(any());
+        verify(eventPublisher).publishEvent(new RefundRequestedEvent(100));
+    }
+
+    @Test
+    void refundPayment_shouldRefundPaymentAwaitingRefund() {
+        CustomerOrder order = createOrder(100, OrderStatus.CANCELLED);
+
+        Payment payment = new Payment();
+        payment.setOrder(order);
+        payment.setPaymentStatus(PaymentStatus.REQUIRES_REFUND);
+        payment.setProviderPaymentId("pay_1");
+        payment.setAmount(new BigDecimal("500.00"));
+        payment.setCurrency("INR");
+
+        when(paymentRepository.findByOrderIdForUpdate(100)).thenReturn(Optional.of(payment));
+        when(paymentGateway.initiateRefund(eq("pay_1"), eq(new BigDecimal("500.00")), eq("INR"), any(), any()))
+                .thenReturn(new PaymentGatewayRefund("rfnd_1", "processed", true));
+        when(paymentRepository.save(payment)).thenReturn(payment);
+
+        paymentService.refundPayment(100);
+
+        assertEquals(PaymentStatus.REFUNDED, payment.getPaymentStatus());
     }
 }

@@ -1,6 +1,7 @@
 package com.bakery.inventory.service;
 
 import com.bakery.inventory.dto.inventory.*;
+import com.bakery.inventory.entity.CustomerOrder;
 
 import java.util.List;
 
@@ -22,4 +23,13 @@ public interface InventoryService {
     List<InventoryResponse> getOutOfStockProducts();
 
     InventoryResponse recordDamage(Integer productId, StockDamageRequest request);
+
+    /**
+     * Deducts a paid order's items from stock and records SALE transactions.
+     * Returns false, changing nothing, if the order's hold expired and the stock is no longer there.
+     */
+    boolean sellOrderStock(CustomerOrder order);
+
+    /** Puts a paid-then-cancelled order's items back into stock and records CANCEL transactions. */
+    void restockCancelledOrder(CustomerOrder order);
 }

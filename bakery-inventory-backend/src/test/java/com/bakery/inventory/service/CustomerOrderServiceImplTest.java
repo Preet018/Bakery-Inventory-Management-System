@@ -5,6 +5,8 @@ import com.bakery.inventory.dto.customerorder.CustomerOrderResponse;
 import com.bakery.inventory.dto.orderitem.OrderItemRequest;
 import com.bakery.inventory.entity.*;
 import com.bakery.inventory.exception.BusinessRuleException;
+import com.bakery.inventory.exception.InsufficientStockException;
+import com.bakery.inventory.repository.InventoryRepository;
 import com.bakery.inventory.repository.CustomerOrderRepository;
 import com.bakery.inventory.repository.OrderItemRepository;
 import com.bakery.inventory.repository.ProductRepository;
@@ -12,9 +14,11 @@ import com.bakery.inventory.repository.SavedAddressRepository;
 import com.bakery.inventory.repository.UserAccountRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.access.AccessDeniedException;
 
 import java.math.BigDecimal;
@@ -23,6 +27,8 @@ import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -44,7 +50,16 @@ class CustomerOrderServiceImplTest {
     private SavedAddressRepository savedAddressRepository;
 
     @Mock
-    private InventoryReservationService inventoryReservationService;
+    private InventoryRepository inventoryRepository;
+
+    @Mock
+    private StockHolds stockHolds;
+
+    @Mock
+    private InventoryService inventoryService;
+
+    @Mock
+    private ApplicationEventPublisher eventPublisher;
 
     @Mock
     private PaymentService paymentService;
@@ -120,6 +135,122 @@ class CustomerOrderServiceImplTest {
         return order;
     }
 
+    private Inventory createInventory(int quantity) {
+        Inventory inventory = new Inventory();
+        inventory.setQuantity(quantity);
+        inventory.setMinimumStock(0);
+        return inventory;
+    }
+
+    private void stubCheckoutBasics(UserAccount customer, SavedAddress address) {
+        when(userAccountRepository.findById(customer.getId()))
+                .thenReturn(Optional.of(customer));
+
+        when(savedAddressRepository.findByIdAndUserId(address.getId(), customer.getId()))
+                .thenReturn(Optional.of(address));
+
+        when(customerOrderRepository.save(any(CustomerOrder.class)))
+                .thenAnswer(invocation -> {
+                    CustomerOrder order = invocation.getArgument(0);
+                    order.setId(500);
+                    return order;
+                });
+    }
+
+    @Test
+    void createOrder_shouldRejectWhenUnpaidOrdersHoldTheStock() {
+        UserAccount customer = createCustomer(1);
+        SavedAddress address = createAddress(10, customer);
+
+        stubCheckoutBasics(customer, address);
+
+        when(productRepository.findById(100)).thenReturn(Optional.of(createProduct(100, true)));
+        when(inventoryRepository.findByProductIdForUpdate(100)).thenReturn(Optional.of(createInventory(5)));
+        when(stockHolds.held(100)).thenReturn(5);
+
+        CustomerOrderCreateRequest request = new CustomerOrderCreateRequest(
+                "9876543210", 10, PaymentMethod.NETBANKING, List.of(new OrderItemRequest(100, 1)));
+
+        assertThrows(InsufficientStockException.class, () -> customerOrderService.createOrder(1, request));
+
+        verifyNoInteractions(paymentService);
+        verify(orderItemRepository, never()).saveAll(anyList());
+    }
+
+    @Test
+    void createOrder_shouldMergeRepeatedProductIntoOneLine() {
+        UserAccount customer = createCustomer(1);
+        SavedAddress address = createAddress(10, customer);
+
+        stubCheckoutBasics(customer, address);
+
+        when(productRepository.findById(100)).thenReturn(Optional.of(createProduct(100, true)));
+        when(inventoryRepository.findByProductIdForUpdate(100)).thenReturn(Optional.of(createInventory(5)));
+        when(stockHolds.held(100)).thenReturn(0);
+
+        CustomerOrderCreateRequest request = new CustomerOrderCreateRequest(
+                "9876543210", 10, PaymentMethod.NETBANKING,
+                List.of(new OrderItemRequest(100, 1), new OrderItemRequest(100, 2)));
+
+        customerOrderService.createOrder(1, request);
+
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<List<OrderItem>> items = ArgumentCaptor.forClass(List.class);
+        verify(orderItemRepository).saveAll(items.capture());
+
+        assertEquals(1, items.getValue().size());
+        assertEquals(3, items.getValue().get(0).getQuantity());
+        verify(inventoryRepository, times(1)).findByProductIdForUpdate(100);
+    }
+
+    @Test
+    void updateOrderStatus_shouldNotConfirmUnpaidOrder() {
+        CustomerOrder order = createOrder(500, createCustomer(1), OrderStatus.PENDING_PAYMENT);
+
+        when(customerOrderRepository.findById(500)).thenReturn(Optional.of(order));
+
+        assertThrows(BusinessRuleException.class,
+                () -> customerOrderService.updateOrderStatus(500, OrderStatus.CONFIRMED));
+
+        assertEquals(OrderStatus.PENDING_PAYMENT, order.getOrderStatus());
+    }
+
+    @Test
+    void cancelOrder_shouldRestockPaidOrderAndRequestRefundAfterCommit() {
+        UserAccount customer = createCustomer(1);
+        CustomerOrder order = createOrder(500, customer, OrderStatus.CONFIRMED);
+
+        Payment payment = new Payment();
+        payment.setId(9);
+        payment.setOrder(order);
+        payment.setPaymentStatus(PaymentStatus.PAID);
+        order.setPayment(payment);
+
+        when(customerOrderRepository.findByIdForUpdate(500)).thenReturn(Optional.of(order));
+        when(customerOrderRepository.save(order)).thenReturn(order);
+
+        customerOrderService.cancelOrder(500, 1, "CUSTOMER");
+
+        assertEquals(OrderStatus.CANCELLED, order.getOrderStatus());
+        assertEquals(PaymentStatus.REQUIRES_REFUND, payment.getPaymentStatus());
+        verify(inventoryService).restockCancelledOrder(order);
+        verify(eventPublisher).publishEvent(new RefundRequestedEvent(500));
+        verifyNoInteractions(paymentService);
+    }
+
+    @Test
+    void cancelOrder_shouldJustEndHoldOfUnpaidOrder() {
+        CustomerOrder order = createOrder(500, createCustomer(1), OrderStatus.PENDING_PAYMENT);
+
+        when(customerOrderRepository.findByIdForUpdate(500)).thenReturn(Optional.of(order));
+        when(customerOrderRepository.save(order)).thenReturn(order);
+
+        customerOrderService.cancelOrder(500, 1, "CUSTOMER");
+
+        assertEquals(OrderStatus.CANCELLED, order.getOrderStatus());
+        verifyNoInteractions(inventoryService, eventPublisher);
+    }
+
     @Test
     void createOrder_shouldCreateOrderForCustomer() {
         UserAccount customer =
@@ -166,6 +297,12 @@ class CustomerOrderServiceImplTest {
         when(productRepository.findById(100))
                 .thenReturn(Optional.of(product));
 
+        when(inventoryRepository.findByProductIdForUpdate(100))
+                .thenReturn(Optional.of(createInventory(5)));
+
+        when(stockHolds.held(100))
+                .thenReturn(4);
+
         when(orderItemRepository.saveAll(anyList()))
                 .thenAnswer(invocation ->
                         invocation.getArgument(0));
@@ -192,8 +329,7 @@ class CustomerOrderServiceImplTest {
                 response.getTotalAmount()
         );
 
-        verify(inventoryReservationService)
-                .reserve(500, 100, 1);
+        assertNotNull(response.getExpiresAt());
 
         verify(paymentService)
                 .createPayment(
@@ -262,7 +398,7 @@ class CustomerOrderServiceImplTest {
         );
 
         verifyNoInteractions(
-                inventoryReservationService,
+                inventoryRepository,
                 paymentService
         );
     }

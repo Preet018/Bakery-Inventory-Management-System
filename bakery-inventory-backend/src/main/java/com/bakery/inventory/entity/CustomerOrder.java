@@ -62,6 +62,10 @@ public class CustomerOrder {
     @Column(name = "order_status", nullable = false, length = 20)
     private OrderStatus orderStatus;
 
+    /** Until this time an unpaid (PENDING_PAYMENT) order holds its items' stock. */
+    @Column(name = "expires_at")
+    private LocalDateTime expiresAt;
+
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
 

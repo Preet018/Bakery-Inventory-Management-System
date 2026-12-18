@@ -40,4 +40,5 @@ public class CustomerOrderResponse {
     private List<OrderItemResponse> items;
 
     private PaymentResponse payment;
+    private LocalDateTime expiresAt;
 }

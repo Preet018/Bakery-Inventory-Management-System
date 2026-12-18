@@ -1,41 +1,47 @@
 package com.bakery.inventory.service;
 
 import com.bakery.inventory.dto.inventory.*;
+import com.bakery.inventory.entity.CustomerOrder;
 import com.bakery.inventory.entity.Inventory;
+import com.bakery.inventory.entity.OrderItem;
 import com.bakery.inventory.entity.StockTransaction;
 import com.bakery.inventory.entity.StockTransactionType;
 import com.bakery.inventory.exception.BusinessRuleException;
 import com.bakery.inventory.exception.InsufficientStockException;
 import com.bakery.inventory.exception.ResourceNotFoundException;
 import com.bakery.inventory.repository.InventoryRepository;
+import com.bakery.inventory.repository.OrderItemRepository;
 import com.bakery.inventory.repository.StockTransactionRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Predicate;
 
 @Service
 @RequiredArgsConstructor
 public class InventoryServiceImpl implements InventoryService {
     private final InventoryRepository inventoryRepository;
     private final StockTransactionRepository stockTransactionRepository;
+    private final OrderItemRepository orderItemRepository;
+    private final StockHolds stockHolds;
 
 
     @Override
     public InventoryResponse getInventoryByProductId(Integer productId) {
         Inventory inventory = getInventory(productId);
 
-        return mapToResponse(inventory);
+        return mapToResponse(inventory, stockHolds.held(productId));
     }
 
     @Override
     public List<InventoryResponse> getAllInventory() {
-        return inventoryRepository.findAll()
-                .stream()
-                .map(this::mapToResponse)
-                .toList();
+        return mapAll(inventory -> true);
     }
 
     @Override
@@ -65,17 +71,11 @@ public class InventoryServiceImpl implements InventoryService {
     public InventoryResponse adjustStock(Integer productId, StockAdjustmentRequest request) {
         Integer targetQuantity = request.getTargetQuantity();
 
-        Inventory inventory = inventoryRepository.findByProductIdForUpdate(productId)
-                .orElseThrow(() ->
-                        new ResourceNotFoundException(
-                                "Inventory not found for product id: "
-                                        + productId
-                        )
-                );
+        Inventory inventory = lockInventory(productId);
 
-        if (targetQuantity < inventory.getReservedQuantity()) {
+        if (targetQuantity < stockHolds.held(productId)) {
             throw new BusinessRuleException(
-                    "Adjusted stock cannot be less than reserved stock for product id: "
+                    "Adjusted stock cannot be less than stock held by unpaid orders for product id: "
                             + productId
             );
         }
@@ -98,29 +98,17 @@ public class InventoryServiceImpl implements InventoryService {
 
         Inventory updatedInventory = inventoryRepository.save(inventory);
 
-        return mapToResponse(updatedInventory);
+        return mapToResponse(updatedInventory, stockHolds.held(productId));
     }
 
     @Override
     public List<InventoryResponse> getLowStockProducts() {
-        return inventoryRepository.findAll()
-                .stream()
-                .filter(inventory ->
-                        getAvailableQuantity(inventory) <= inventory.getMinimumStock()
-                )
-                .map(this::mapToResponse)
-                .toList();
+        return mapAll(InventoryResponse::getLowStock);
     }
 
     @Override
     public List<InventoryResponse> getOutOfStockProducts() {
-        return inventoryRepository.findAll()
-                .stream()
-                .filter(inventory ->
-                        inventory.getQuantity() == 0
-                )
-                .map(this::mapToResponse)
-                .toList();
+        return mapAll(response -> response.getAvailableQuantity() == 0);
     }
 
     @Override
@@ -134,18 +122,54 @@ public class InventoryServiceImpl implements InventoryService {
         );
     }
 
+    @Override
+    @Transactional
+    public boolean sellOrderStock(CustomerOrder order) {
+        Map<OrderItem, Inventory> lockedItems = lockOrderItems(order);
+
+        boolean holdExpired = order.getExpiresAt() == null || !order.getExpiresAt().isAfter(LocalDateTime.now());
+
+        // A live hold is already counted against every other checkout, so the units are still there;
+        // an expired hold is not, so the units must still be free of everyone else's holds.
+        Map<Integer, Integer> held = holdExpired
+                ? stockHolds.heldByProduct(lockedItems.keySet().stream().map(item -> item.getProduct().getId()).toList())
+                : Map.of();
+
+        for (Map.Entry<OrderItem, Inventory> entry : lockedItems.entrySet()) {
+            int stillFree = StockHolds.available(entry.getValue(), held.getOrDefault(entry.getKey().getProduct().getId(), 0));
+
+            if (entry.getKey().getQuantity() > stillFree) {
+                return false;
+            }
+        }
+
+        lockedItems.forEach((item, inventory) -> moveStock(
+                inventory,
+                -item.getQuantity(),
+                StockTransactionType.SALE,
+                "Customer order payment confirmed",
+                order
+        ));
+
+        return true;
+    }
+
+    @Override
+    @Transactional
+    public void restockCancelledOrder(CustomerOrder order) {
+        lockOrderItems(order).forEach((item, inventory) -> moveStock(
+                inventory,
+                item.getQuantity(),
+                StockTransactionType.CANCEL,
+                "Paid order #" + order.getId() + " cancelled",
+                order
+        ));
+    }
+
     private InventoryResponse updateInventory(Integer productId, Integer quantityChange, StockTransactionType transactionType, String reason) {
-        Inventory inventory = inventoryRepository.findByProductIdForUpdate(productId)
-                .orElseThrow(() ->
-                        new ResourceNotFoundException(
-                                "Inventory not found for product id: "
-                                        + productId
-                        )
-                );
+        Inventory inventory = lockInventory(productId);
 
-        int currentQuantity = inventory.getQuantity();
-
-        int newQuantity = currentQuantity + quantityChange;
+        int newQuantity = inventory.getQuantity() + quantityChange;
 
         if (newQuantity < 0) {
             throw new InsufficientStockException(
@@ -154,28 +178,56 @@ public class InventoryServiceImpl implements InventoryService {
             );
         }
 
-        if (newQuantity < inventory.getReservedQuantity()) {
+        int held = stockHolds.held(productId);
+
+        if (quantityChange < 0 && newQuantity < held) {
             throw new InsufficientStockException(
-                    "Insufficient unreserved stock for product id: "
+                    "Insufficient stock not held by unpaid orders for product id: "
                             + productId
             );
         }
 
-        inventory.setQuantity(newQuantity);
+        moveStock(inventory, quantityChange, transactionType, reason, null);
 
-        Inventory updatedInventory = inventoryRepository.save(inventory);
+        return mapToResponse(inventory, held);
+    }
+
+    private void moveStock(Inventory inventory, int quantityChange, StockTransactionType type, String reason, CustomerOrder order) {
+        inventory.setQuantity(inventory.getQuantity() + quantityChange);
+        inventoryRepository.save(inventory);
 
         StockTransaction transaction = new StockTransaction();
 
         transaction.setInventory(inventory);
-        transaction.setType(transactionType);
+        transaction.setType(type);
         transaction.setQuantity(quantityChange);
         transaction.setReason(reason);
+        transaction.setOrder(order);
         transaction.setCreatedAt(LocalDateTime.now());
 
         stockTransactionRepository.save(transaction);
+    }
 
-        return mapToResponse(updatedInventory);
+    // Rows are locked in product id order, the same order checkout uses, so the two can't deadlock.
+    private Map<OrderItem, Inventory> lockOrderItems(CustomerOrder order) {
+        Map<OrderItem, Inventory> locked = new LinkedHashMap<>();
+
+        orderItemRepository.findByOrderId(order.getId())
+                .stream()
+                .sorted(Comparator.comparing(item -> item.getProduct().getId()))
+                .forEach(item -> locked.put(item, lockInventory(item.getProduct().getId())));
+
+        return locked;
+    }
+
+    private Inventory lockInventory(Integer productId) {
+        return inventoryRepository.findByProductIdForUpdate(productId)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException(
+                                "Inventory not found for product id: "
+                                        + productId
+                        )
+                );
     }
 
     private Inventory getInventory(Integer productId) {
@@ -188,18 +240,27 @@ public class InventoryServiceImpl implements InventoryService {
                 );
     }
 
-    private int getAvailableQuantity(Inventory inventory) {
-        return inventory.getQuantity() - inventory.getReservedQuantity();
+    private List<InventoryResponse> mapAll(Predicate<InventoryResponse> filter) {
+        List<Inventory> inventories = inventoryRepository.findAll();
+
+        Map<Integer, Integer> held = stockHolds.heldByProduct(
+                inventories.stream().map(inventory -> inventory.getProduct().getId()).toList()
+        );
+
+        return inventories.stream()
+                .map(inventory -> mapToResponse(inventory, held.getOrDefault(inventory.getProduct().getId(), 0)))
+                .filter(filter)
+                .toList();
     }
 
-    private InventoryResponse mapToResponse(Inventory inventory) {
-        int availableQuantity = getAvailableQuantity(inventory);
+    private InventoryResponse mapToResponse(Inventory inventory, int held) {
+        int availableQuantity = StockHolds.available(inventory, held);
 
         return new InventoryResponse(
                 inventory.getId(),
                 inventory.getProduct().getId(),
                 inventory.getQuantity(),
-                inventory.getReservedQuantity(),
+                held,
                 availableQuantity,
                 inventory.getMinimumStock(),
                 availableQuantity <= inventory.getMinimumStock()

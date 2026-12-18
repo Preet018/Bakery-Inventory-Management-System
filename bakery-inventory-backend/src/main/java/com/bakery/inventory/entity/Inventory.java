@@ -21,9 +21,6 @@ public class Inventory {
     @Column(name = "quantity", nullable = false)
     private Integer quantity;
 
-    @Column(name = "reserved_quantity", nullable = false)
-    private Integer reservedQuantity;
-
     @Column(name = "minimum_stock", nullable = false)
     private Integer minimumStock;
 }

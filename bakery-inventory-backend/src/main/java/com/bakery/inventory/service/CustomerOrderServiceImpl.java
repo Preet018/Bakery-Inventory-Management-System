@@ -8,9 +8,12 @@ import com.bakery.inventory.dto.payment.PaymentResponse;
 import com.bakery.inventory.entity.*;
 import com.bakery.inventory.exception.BadRequestException;
 import com.bakery.inventory.exception.BusinessRuleException;
+import com.bakery.inventory.exception.InsufficientStockException;
 import com.bakery.inventory.exception.ResourceNotFoundException;
 import com.bakery.inventory.repository.*;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,6 +22,8 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 
 @Service
 @RequiredArgsConstructor
@@ -29,8 +34,14 @@ public class CustomerOrderServiceImpl implements CustomerOrderService {
         private final ProductRepository productRepository;
         private final SavedAddressRepository savedAddressRepository;
 
-        private final InventoryReservationService inventoryReservationService;
+        private final InventoryRepository inventoryRepository;
+        private final StockHolds stockHolds;
+        private final InventoryService inventoryService;
         private final PaymentService paymentService;
+        private final ApplicationEventPublisher eventPublisher;
+
+        @Value("${bakery.inventory.reservation-ttl-minutes:15}")
+        private int holdMinutes = 15;
 
         @Override
         @Transactional
@@ -88,6 +99,7 @@ public class CustomerOrderServiceImpl implements CustomerOrderService {
 
                 order.setCreatedAt(now);
                 order.setUpdatedAt(now);
+                order.setExpiresAt(now.plusMinutes(holdMinutes));
                 order.setTotalAmount(BigDecimal.ZERO);
 
                 CustomerOrder savedOrder = customerOrderRepository.save(order);
@@ -96,17 +108,26 @@ public class CustomerOrderServiceImpl implements CustomerOrderService {
 
                 List<OrderItem> orderItems = new ArrayList<>();
 
-                // Sort items ascending by productId to enforce deterministic lock ordering and prevent deadlocks
-                List<OrderItemRequest> sortedItems = request.getItems().stream()
-                        .sorted(java.util.Comparator.comparing(OrderItemRequest::getProductId))
-                        .toList();
+                // Same product listed twice becomes one line. Ascending product id gives every checkout
+                // (and payment confirmation) the same lock order, so they can't deadlock.
+                Map<Integer, Integer> quantities = new TreeMap<>();
+                for (OrderItemRequest itemRequest : request.getItems()) {
+                        if (itemRequest.getQuantity() == null || itemRequest.getQuantity() <= 0) {
+                                throw new BadRequestException(
+                                        "Quantity must be greater than zero"
+                                );
+                        }
+                        quantities.merge(itemRequest.getProductId(), itemRequest.getQuantity(), Integer::sum);
+                }
 
-                for (OrderItemRequest itemRequest : sortedItems) {
-                        Product product = productRepository.findById(
-                                        itemRequest.getProductId())
+                for (Map.Entry<Integer, Integer> line : quantities.entrySet()) {
+                        Integer productId = line.getKey();
+                        int quantity = line.getValue();
+
+                        Product product = productRepository.findById(productId)
                                         .orElseThrow(() ->
                                                 new ResourceNotFoundException(
-                                                        "Product not found with id: " + itemRequest.getProductId()
+                                                        "Product not found with id: " + productId
                                                 )
                                         );
 
@@ -116,33 +137,36 @@ public class CustomerOrderServiceImpl implements CustomerOrderService {
                                 );
                         }
 
-                        if (itemRequest.getQuantity() == null || itemRequest.getQuantity() <= 0) {
-                                throw new BadRequestException(
-                                        "Quantity must be greater than zero"
+                        // The row lock makes concurrent checkouts of this product wait, so the hold sum below
+                        // already includes every order that got here first.
+                        Inventory inventory = inventoryRepository.findByProductIdForUpdate(productId)
+                                        .orElseThrow(() ->
+                                                new ResourceNotFoundException(
+                                                        "Inventory not found for product id: " + productId
+                                                )
+                                        );
+
+                        if (quantity > StockHolds.available(inventory, stockHolds.held(productId))) {
+                                throw new InsufficientStockException(
+                                        "Insufficient available stock for product id: " + productId
                                 );
                         }
 
                         BigDecimal unitPrice = product.getPrice();
 
-                        BigDecimal subtotal = unitPrice.multiply(BigDecimal.valueOf(itemRequest.getQuantity()));
+                        BigDecimal subtotal = unitPrice.multiply(BigDecimal.valueOf(quantity));
 
                         OrderItem orderItem = new OrderItem();
 
                         orderItem.setOrder(savedOrder);
                         orderItem.setProduct(product);
-                        orderItem.setQuantity(itemRequest.getQuantity());
+                        orderItem.setQuantity(quantity);
                         orderItem.setUnitPrice(unitPrice);
                         orderItem.setSubtotal(subtotal);
 
                         orderItems.add(orderItem);
 
                         totalAmount = totalAmount.add(subtotal);
-
-                        inventoryReservationService.reserve(
-                                savedOrder.getId(),
-                                product.getId(),
-                                itemRequest.getQuantity()
-                        );
                 }
 
                 orderItemRepository.saveAll(orderItems);
@@ -280,31 +304,30 @@ public class CustomerOrderServiceImpl implements CustomerOrderService {
                     );
                 }
 
-                // 1. If order has a captured/paid Razorpay payment, initiate full Razorpay refund first
-                Payment payment = order.getPayment();
-                PaymentResponse refundedPayment = null;
-                if (payment != null && payment.getPaymentStatus() == PaymentStatus.PAID && payment.getProviderPaymentId() != null) {
-                    refundedPayment = paymentService.refundPayment(id);
+                // A paid order's stock was already deducted, so it goes back; an unpaid order's hold just ends.
+                if (order.getOrderStatus() != OrderStatus.PENDING_PAYMENT) {
+                        inventoryService.restockCancelledOrder(order);
                 }
 
-                // 2. Release reserved inventory
-                inventoryReservationService.releaseByOrderId(id);
-
-                // 3. Mark order as CANCELLED and persist
                 order.setOrderStatus(OrderStatus.CANCELLED);
                 order.setUpdatedAt(LocalDateTime.now());
 
-                CustomerOrder cancelledOrder = customerOrderRepository.save(order);
+                Payment payment = order.getPayment();
 
-                // CHANGE: Return mapped response with refunded payment metadata if refund was executed
-                if (refundedPayment != null) {
-                    return mapToResponse(cancelledOrder, refundedPayment);
+                // The Razorpay refund runs after this commits, so a refund can't happen for a cancellation
+                // that then fails to save. Until it completes the payment shows REQUIRES_REFUND.
+                if (payment != null && payment.getPaymentStatus() == PaymentStatus.PAID) {
+                        payment.setPaymentStatus(PaymentStatus.REQUIRES_REFUND);
+                        payment.setUpdatedAt(LocalDateTime.now());
+                        eventPublisher.publishEvent(new RefundRequestedEvent(order.getId()));
                 }
-                return mapToResponse(cancelledOrder);
+
+                return mapToResponse(customerOrderRepository.save(order));
         }
 
         private boolean isValidStatusTransition(OrderStatus currentStatus, OrderStatus newStatus) {
-                if (currentStatus == OrderStatus.PENDING_PAYMENT || currentStatus == OrderStatus.PLACED) {
+                // PENDING_PAYMENT is left out on purpose: only a paid (PLACED) order can be confirmed.
+                if (currentStatus == OrderStatus.PLACED) {
                         return newStatus == OrderStatus.CONFIRMED;
                 }
 
@@ -374,7 +397,8 @@ public class CustomerOrderServiceImpl implements CustomerOrderService {
                         order.getCreatedAt(),
                         order.getUpdatedAt(),
                         itemResponses,
-                        paymentResponse
+                        paymentResponse,
+                        order.getExpiresAt()
                 );
         }
 
@@ -411,7 +435,8 @@ public class CustomerOrderServiceImpl implements CustomerOrderService {
 
                     itemResponses,
 
-                    paymentResponse
+                    paymentResponse,
+                    order.getExpiresAt()
             );
         }
 
