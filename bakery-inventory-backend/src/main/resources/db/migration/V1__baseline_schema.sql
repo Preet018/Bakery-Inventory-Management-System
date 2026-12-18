@@ -1,11 +1,4 @@
--- =========================================================
--- DATABASE
--- =========================================================
-
-CREATE DATABASE bakery_inventory;
-
-USE bakery_inventory;
-
+-- Baseline schema. Flyway runs this against the database named in spring.datasource.url.
 
 -- =========================================================
 -- 1. ROLE

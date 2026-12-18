@@ -7,17 +7,19 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
-import java.util.Set;
+import java.util.Arrays;
 import java.util.UUID;
 
 @Service
 public class ImageStorageServiceImpl implements ImageStorageService {
     private final Path uploadDirectory;
 
-    private static final Set<String> ALLOWED_CONTENT_TYPES = Set.of("image/jpeg", "image/png", "image/webp");
+    private static final byte[] PNG_SIGNATURE = {(byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n'};
 
     private static final long MAX_FILE_SIZE = 5 * 1024 * 1024;
 
@@ -31,9 +33,7 @@ public class ImageStorageServiceImpl implements ImageStorageService {
     public String storeImage(MultipartFile file) throws IOException {
         validateImage(file);
 
-        String originalFilename = file.getOriginalFilename();
-
-        String extension = getExtension(originalFilename);
+        String extension = detectExtension(file);
 
         String generatedFilename = UUID.randomUUID() + extension;
 
@@ -82,40 +82,35 @@ public class ImageStorageServiceImpl implements ImageStorageService {
             );
         }
 
-        String contentType = file.getContentType();
-
-        if (contentType == null || !ALLOWED_CONTENT_TYPES.contains(contentType)) {
-            throw new BadRequestException(
-                    "Only JPEG, PNG and WebP images are allowed"
-            );
-        }
-
-        String originalFilename = file.getOriginalFilename();
-
-        if (originalFilename == null || originalFilename.isBlank()) {
-            throw new BadRequestException(
-                    "Image filename cannot be empty"
-            );
-        }
     }
 
-    private String getExtension(String filename) {
-        int lastDot = filename.lastIndexOf('.');
+    // The client's filename and Content-Type can lie, so the extension comes from the file's own signature bytes.
+    private String detectExtension(MultipartFile file) throws IOException {
+        byte[] header;
 
-        if (lastDot == -1) {
-            throw new BadRequestException(
-                    "Image file must have an extension"
-            );
+        try (InputStream inputStream = file.getInputStream()) {
+            header = inputStream.readNBytes(12);
         }
 
-        String extension = filename.substring(lastDot).toLowerCase();
-
-        if (!extension.equals(".jpg") && !extension.equals(".jpeg") && !extension.equals(".png") && !extension.equals(".webp")) {
-            throw new BadRequestException(
-                    "Unsupported image format"
-            );
+        if (header.length >= 3
+                && (header[0] & 0xFF) == 0xFF
+                && (header[1] & 0xFF) == 0xD8
+                && (header[2] & 0xFF) == 0xFF) {
+            return ".jpg";
         }
 
-        return extension;
+        if (header.length >= 8 && Arrays.equals(Arrays.copyOf(header, 8), PNG_SIGNATURE)) {
+            return ".png";
+        }
+
+        if (header.length == 12
+                && new String(header, 0, 4, StandardCharsets.US_ASCII).equals("RIFF")
+                && new String(header, 8, 4, StandardCharsets.US_ASCII).equals("WEBP")) {
+            return ".webp";
+        }
+
+        throw new BadRequestException(
+                "Only JPEG, PNG and WebP images are allowed"
+        );
     }
 }

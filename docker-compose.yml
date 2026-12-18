@@ -1,0 +1,7 @@
+# Redis only: MySQL runs locally. Start with `docker compose up -d`.
+services:
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    restart: unless-stopped

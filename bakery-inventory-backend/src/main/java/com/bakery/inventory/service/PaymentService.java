@@ -7,11 +7,11 @@ import com.bakery.inventory.entity.PaymentMethod;
 public interface PaymentService {
     PaymentResponse createPayment(Integer orderId, PaymentMethod paymentMethod, java.math.BigDecimal amount);
 
-    PaymentResponse getPaymentByOrderId(Integer orderId);
+    PaymentResponse getPaymentByOrderId(Integer orderId, Integer requestingUserId, String requestingRole);
 
-    PaymentResponse verifyAndConfirmPayment(Integer paymentId, PaymentVerificationRequest request);
+    PaymentResponse verifyAndConfirmPayment(Integer paymentId, PaymentVerificationRequest request, Integer requestingUserId, String requestingRole);
 
-    PaymentResponse markAsFailed(Integer paymentId);
+    PaymentResponse markAsFailed(Integer paymentId, Integer requestingUserId, String requestingRole);
 
     void processWebhookPaymentCaptured(String razorpayOrderId, String razorpayPaymentId, String razorpaySignature);
 

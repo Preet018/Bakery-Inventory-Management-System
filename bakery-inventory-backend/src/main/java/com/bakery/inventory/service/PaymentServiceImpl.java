@@ -9,6 +9,7 @@ import com.bakery.inventory.exception.ResourceNotFoundException;
 import com.bakery.inventory.repository.CustomerOrderRepository;
 import com.bakery.inventory.repository.PaymentRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -63,7 +64,8 @@ public class PaymentServiceImpl implements PaymentService {
     }
 
     @Override
-    public PaymentResponse getPaymentByOrderId(Integer orderId) {
+    @Transactional(readOnly = true)
+    public PaymentResponse getPaymentByOrderId(Integer orderId, Integer requestingUserId, String requestingRole) {
         Payment payment = paymentRepository.findByOrderId(orderId)
                         .orElseThrow(() ->
                                 new ResourceNotFoundException(
@@ -71,18 +73,17 @@ public class PaymentServiceImpl implements PaymentService {
                                 )
                         );
 
+        assertCanAccess(payment, requestingUserId, requestingRole);
+
         return mapToResponse(payment, null);
     }
 
     @Override
     @Transactional
-    public PaymentResponse verifyAndConfirmPayment(Integer paymentId, PaymentVerificationRequest request) {
-        Payment payment = paymentRepository.findByIdForUpdate(paymentId)
-                        .orElseThrow(() ->
-                                new ResourceNotFoundException(
-                                        "Payment not found with id: " + paymentId
-                                )
-                        );
+    public PaymentResponse verifyAndConfirmPayment(Integer paymentId, PaymentVerificationRequest request, Integer requestingUserId, String requestingRole) {
+        Payment payment = findForUpdate(paymentId);
+
+        assertCanAccess(payment, requestingUserId, requestingRole);
 
         if (payment.getPaymentStatus() == PaymentStatus.PAID) {
             return mapToResponse(payment, null);
@@ -129,14 +130,15 @@ public class PaymentServiceImpl implements PaymentService {
 
     @Override
     @Transactional
-    public PaymentResponse markAsFailed(Integer paymentId) {
-        Payment payment = paymentRepository.findByIdForUpdate(paymentId)
-                        .orElseThrow(() ->
-                                new ResourceNotFoundException(
-                                        "Payment not found with id: " + paymentId
-                                )
-                        );
+    public PaymentResponse markAsFailed(Integer paymentId, Integer requestingUserId, String requestingRole) {
+        Payment payment = findForUpdate(paymentId);
 
+        assertCanAccess(payment, requestingUserId, requestingRole);
+
+        return fail(payment);
+    }
+
+    private PaymentResponse fail(Payment payment) {
         if (payment.getPaymentStatus() == PaymentStatus.FAILED) {
             return mapToResponse(payment, null);
         }
@@ -199,8 +201,26 @@ public class PaymentServiceImpl implements PaymentService {
             if (payment.getPaymentStatus() == PaymentStatus.FAILED || payment.getPaymentStatus() == PaymentStatus.PAID) {
                 return;
             }
-            markAsFailed(payment.getId());
+            fail(findForUpdate(payment.getId()));
         });
+    }
+
+    private Payment findForUpdate(Integer paymentId) {
+        return paymentRepository.findByIdForUpdate(paymentId)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException(
+                                "Payment not found with id: " + paymentId
+                        )
+                );
+    }
+
+    // Customers may only touch payments of their own orders; ADMIN may access any.
+    private void assertCanAccess(Payment payment, Integer requestingUserId, String requestingRole) {
+        if (!"ADMIN".equals(requestingRole) && !payment.getOrder().getUser().getId().equals(requestingUserId)) {
+            throw new AccessDeniedException(
+                    "You are not authorized to access this payment."
+            );
+        }
     }
 
     @Override

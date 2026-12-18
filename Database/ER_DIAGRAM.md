@@ -1,6 +1,6 @@
 # Bakery Inventory Management System — ER Diagram
 
-Entity–relationship model derived from [`db_bakery-inventory.sql`](./db_bakery-inventory.sql)
+Entity–relationship model derived from [`V1__baseline_schema.sql`](../bakery-inventory-backend/src/main/resources/db/migration/V1__baseline_schema.sql)
 (MySQL, schema `bakery_inventory`). 14 tables covering authentication, catalogue,
 inventory, ordering and payments.
 

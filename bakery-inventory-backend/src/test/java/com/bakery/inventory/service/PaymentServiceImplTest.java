@@ -6,6 +6,7 @@ import com.bakery.inventory.entity.OrderStatus;
 import com.bakery.inventory.entity.Payment;
 import com.bakery.inventory.entity.PaymentMethod;
 import com.bakery.inventory.entity.PaymentStatus;
+import com.bakery.inventory.entity.UserAccount;
 import com.bakery.inventory.exception.BusinessRuleException;
 import com.bakery.inventory.repository.CustomerOrderRepository;
 import com.bakery.inventory.repository.PaymentRepository;
@@ -14,6 +15,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.access.AccessDeniedException;
 
 import java.math.BigDecimal;
 import java.util.Optional;
@@ -40,6 +42,8 @@ class PaymentServiceImplTest {
     @InjectMocks
     private PaymentServiceImpl paymentService;
 
+    private static final Integer OWNER_ID = 7;
+
     private CustomerOrder createOrder(
             Integer id,
             OrderStatus status
@@ -47,7 +51,11 @@ class PaymentServiceImplTest {
         CustomerOrder order =
                 new CustomerOrder();
 
+        UserAccount owner = new UserAccount();
+        owner.setId(OWNER_ID);
+
         order.setId(id);
+        order.setUser(owner);
         order.setOrderStatus(status);
         order.setTotalAmount(
                 new BigDecimal("500.00")
@@ -137,7 +145,7 @@ class PaymentServiceImplTest {
         when(paymentRepository.save(payment))
                 .thenReturn(payment);
 
-        paymentService.markAsFailed(1);
+        paymentService.markAsFailed(1, OWNER_ID, "CUSTOMER");
 
         assertEquals(
                 OrderStatus.CANCELLED,
@@ -182,7 +190,7 @@ class PaymentServiceImplTest {
         BusinessRuleException exception =
                 assertThrows(
                         BusinessRuleException.class,
-                        () -> paymentService.markAsFailed(1)
+                        () -> paymentService.markAsFailed(1, OWNER_ID, "CUSTOMER")
                 );
 
         assertEquals(
@@ -192,5 +200,43 @@ class PaymentServiceImplTest {
 
         verify(paymentRepository, never())
                 .save(any(Payment.class));
+    }
+
+    @Test
+    void markAsFailed_shouldRejectAnotherCustomersPayment() {
+        Payment payment = new Payment();
+        payment.setId(1);
+        payment.setOrder(createOrder(100, OrderStatus.PENDING_PAYMENT));
+        payment.setPaymentStatus(PaymentStatus.PENDING);
+
+        when(paymentRepository.findByIdForUpdate(1))
+                .thenReturn(Optional.of(payment));
+
+        assertThrows(
+                AccessDeniedException.class,
+                () -> paymentService.markAsFailed(1, OWNER_ID + 1, "CUSTOMER")
+        );
+
+        assertEquals(PaymentStatus.PENDING, payment.getPaymentStatus());
+        verify(paymentRepository, never()).save(any(Payment.class));
+        verifyNoInteractions(inventoryReservationService);
+    }
+
+    @Test
+    void getPaymentByOrderId_shouldRejectAnotherCustomerButAllowAdmin() {
+        Payment payment = new Payment();
+        payment.setId(1);
+        payment.setOrder(createOrder(100, OrderStatus.PLACED));
+        payment.setPaymentStatus(PaymentStatus.PAID);
+
+        when(paymentRepository.findByOrderId(100))
+                .thenReturn(Optional.of(payment));
+
+        assertThrows(
+                AccessDeniedException.class,
+                () -> paymentService.getPaymentByOrderId(100, OWNER_ID + 1, "CUSTOMER")
+        );
+
+        assertEquals(1, paymentService.getPaymentByOrderId(100, OWNER_ID + 1, "ADMIN").getId());
     }
 }
