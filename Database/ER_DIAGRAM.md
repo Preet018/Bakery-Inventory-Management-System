@@ -1,8 +1,10 @@
 # Bakery Inventory Management System — ER Diagram
 
-Entity–relationship model derived from [`V1__baseline_schema.sql`](../bakery-inventory-backend/src/main/resources/db/migration/V1__baseline_schema.sql)
-(MySQL, schema `bakery_inventory`). 14 tables covering authentication, catalogue,
-inventory, ordering and payments.
+Entity–relationship model of the Flyway migrations in
+[`db/migration`](../bakery-inventory-backend/src/main/resources/db/migration)
+(MySQL, schema `bakery_inventory`). 13 tables covering authentication, catalogue,
+inventory, ordering and payments. Short-lived auth data (OTPs, pending signups,
+deletion tokens) lives in Redis, not MySQL.
 
 ---
 
@@ -11,7 +13,6 @@ inventory, ordering and payments.
 ```mermaid
 erDiagram
     role ||--o{ user_account : "grants"
-    user_account ||--o{ otp_verification : "requests"
     user_account ||--o{ saved_address : "saves"
     user_account ||--o{ customer_order : "places"
     saved_address |o--o{ customer_order : "snapshotted into"
@@ -44,17 +45,6 @@ erDiagram
         boolean email_verified "NOT NULL, DEFAULT FALSE"
         boolean is_active "NOT NULL, DEFAULT TRUE"
         int role_id FK "NOT NULL — RESTRICT on delete"
-    }
-
-    otp_verification {
-        bigint id PK "AUTO_INCREMENT"
-        int user_id FK "NOT NULL — CASCADE on delete"
-        varchar_100 code_hash "NOT NULL"
-        varchar_50 purpose "NOT NULL — CHECK: 4 purposes"
-        datetime expires_at "NOT NULL"
-        int attempts "NOT NULL, DEFAULT 0"
-        datetime created_at "NOT NULL"
-        datetime used_at "NULL until consumed"
     }
 
     saved_address {
@@ -184,21 +174,20 @@ erDiagram
 | # | Parent | Child | Cardinality | FK column | ON DELETE | Notes |
 |---|--------|-------|-------------|-----------|-----------|-------|
 | 1 | `role` | `user_account` | 1 : N | `role_id` | RESTRICT | Every user has exactly one role |
-| 2 | `user_account` | `otp_verification` | 1 : N | `user_id` | CASCADE | OTPs die with the user |
-| 3 | `user_account` | `saved_address` | 1 : N | `user_id` | CASCADE | Address book |
-| 4 | `user_account` | `customer_order` | 1 : N | `user_id` | RESTRICT | Orders block user deletion |
-| 5 | `saved_address` | `customer_order` | 0..1 : N | `saved_address_id` | SET NULL | Optional link; address is also copied into the order |
-| 6 | `category` | `product` | 1 : N | `category_id` | RESTRICT | |
-| 7 | `supplier` | `product` | 1 : N | `supplier_id` | RESTRICT | |
-| 8 | `product` | `inventory` | 1 : 1 | `product_id` (UNIQUE) | RESTRICT | One stock row per product |
-| 9 | `product` | `product_image` | 1 : N | `product_id` | CASCADE | Images die with the product |
-| 10 | `customer_order` | `order_item` | 1 : N | `order_id` | CASCADE | Order lines |
-| 11 | `product` | `order_item` | 1 : N | `product_id` | RESTRICT | |
-| 12 | `customer_order` | `payment` | 1 : 1 | `order_id` (UNIQUE) | RESTRICT | `uk_payment_order` enforces one payment per order |
-| 13 | `customer_order` | `inventory_reservation` | 1 : N | `order_id` | RESTRICT | `UNIQUE (order_id, product_id)` — one reservation per product per order |
-| 14 | `product` | `inventory_reservation` | 1 : N | `product_id` | RESTRICT | |
-| 15 | `inventory` | `stock_transaction` | 1 : N | `inventory_id` | RESTRICT | Full stock movement ledger |
-| 16 | `customer_order` | `stock_transaction` | 0..1 : N | `order_id` | RESTRICT | Nullable — manual adjustments have no order |
+| 2 | `user_account` | `saved_address` | 1 : N | `user_id` | CASCADE | Address book |
+| 3 | `user_account` | `customer_order` | 1 : N | `user_id` | RESTRICT | Orders block user deletion |
+| 4 | `saved_address` | `customer_order` | 0..1 : N | `saved_address_id` | SET NULL | Optional link; address is also copied into the order |
+| 5 | `category` | `product` | 1 : N | `category_id` | RESTRICT | |
+| 6 | `supplier` | `product` | 1 : N | `supplier_id` | RESTRICT | |
+| 7 | `product` | `inventory` | 1 : 1 | `product_id` (UNIQUE) | RESTRICT | One stock row per product |
+| 8 | `product` | `product_image` | 1 : N | `product_id` | CASCADE | Images die with the product |
+| 9 | `customer_order` | `order_item` | 1 : N | `order_id` | CASCADE | Order lines |
+| 10 | `product` | `order_item` | 1 : N | `product_id` | RESTRICT | |
+| 11 | `customer_order` | `payment` | 1 : 1 | `order_id` (UNIQUE) | RESTRICT | `uk_payment_order` enforces one payment per order |
+| 12 | `customer_order` | `inventory_reservation` | 1 : N | `order_id` | RESTRICT | `UNIQUE (order_id, product_id)` — one reservation per product per order |
+| 13 | `product` | `inventory_reservation` | 1 : N | `product_id` | RESTRICT | |
+| 14 | `inventory` | `stock_transaction` | 1 : N | `inventory_id` | RESTRICT | Full stock movement ledger |
+| 15 | `customer_order` | `stock_transaction` | 0..1 : N | `order_id` | RESTRICT | Nullable — manual adjustments have no order |
 
 `product` ↔ `customer_order` is effectively a many-to-many resolved by the
 `order_item` junction table (which carries its own attributes: quantity,
@@ -213,10 +202,9 @@ All foreign keys use `ON UPDATE CASCADE`, except `fk_order_saved_address`
 
 | Table.column | Allowed values |
 |---|---|
-| `otp_verification.purpose` | `EMAIL_VERIFICATION`, `ACCOUNT_DELETION`, `PASSWORD_RESET`, `ADMIN_INVENTORY_MANAGER_DELETION` |
 | `customer_order.order_status` | `PENDING_PAYMENT`, `PLACED`, `CONFIRMED`, `PROCESSING`, `READY`, `DELIVERED`, `CANCELLED` |
 | `payment.payment_method` | `NETBANKING`, `CREDIT_CARD`, `DEBIT_CARD` |
-| `payment.payment_status` | `PENDING`, `PAID`, `FAILED`, `REQUIRES_REFUND` |
+| `payment.payment_status` | `PENDING`, `PAID`, `FAILED`, `REQUIRES_REFUND`, `REFUNDED` |
 | `inventory_reservation.status` | `ACTIVE`, `CONVERTED`, `RELEASED`, `EXPIRED` |
 | `stock_transaction.type` | `PURCHASE`, `SALE`, `SUPPLIER_RETURN`, `DAMAGE`, `ADJUSTMENT`, `CANCEL` |
 | `role.name` (seeded) | `ADMIN`, `INVENTORY_MANAGER`, `CUSTOMER` |
@@ -229,7 +217,6 @@ All foreign keys use `ON UPDATE CASCADE`, except `fk_order_saved_address`
 flowchart LR
     subgraph AUTH["Identity & Access"]
         role --> user_account
-        user_account --> otp_verification
         user_account --> saved_address
     end
 

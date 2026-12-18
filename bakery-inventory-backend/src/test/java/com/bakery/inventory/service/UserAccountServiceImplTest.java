@@ -4,7 +4,6 @@ import com.bakery.inventory.dto.useraccount.UserAccountResponse;
 import com.bakery.inventory.entity.Role;
 import com.bakery.inventory.entity.UserAccount;
 import com.bakery.inventory.exception.BusinessRuleException;
-import com.bakery.inventory.repository.OtpVerificationRepository;
 import com.bakery.inventory.repository.RoleRepository;
 import com.bakery.inventory.repository.UserAccountRepository;
 import org.junit.jupiter.api.Test;
@@ -29,9 +28,6 @@ class UserAccountServiceImplTest {
 
         @Mock
         private RoleRepository roleRepository;
-
-        @Mock
-        private OtpVerificationRepository otpVerificationRepository;
 
         @Mock
         private PasswordEncoder passwordEncoder;
@@ -110,7 +106,7 @@ class UserAccountServiceImplTest {
 
                 assertNotNull(response);
                 assertTrue(response.getMaskedEmail().contains("***"));
-                verify(otpService).generateAndSendOtp(admin, com.bakery.inventory.entity.OtpPurpose.ADMIN_INVENTORY_MANAGER_DELETION);
+                verify(otpService).generateAndSendOtp("admin@bakery.com", com.bakery.inventory.entity.OtpPurpose.ADMIN_INVENTORY_MANAGER_DELETION);
                 verify(adminDeletionSecurityManager).createPendingOtpSession(10, 1, 5);
         }
 
@@ -137,7 +133,7 @@ class UserAccountServiceImplTest {
                 UserAccount admin = createAdmin(10, "admin@bakery.com");
 
                 when(userAccountRepository.findById(10)).thenReturn(Optional.of(admin));
-                when(otpService.verifyOtp(admin, com.bakery.inventory.entity.OtpPurpose.ADMIN_INVENTORY_MANAGER_DELETION, "123456"))
+                when(otpService.verifyOtp("admin@bakery.com", com.bakery.inventory.entity.OtpPurpose.ADMIN_INVENTORY_MANAGER_DELETION, "123456"))
                                 .thenReturn(true);
                 when(adminDeletionSecurityManager.createFinalAuthSession(10, 1, 5))
                                 .thenReturn("valid-token-123");
@@ -156,7 +152,7 @@ class UserAccountServiceImplTest {
                 UserAccount admin = createAdmin(10, "admin@bakery.com");
 
                 when(userAccountRepository.findById(10)).thenReturn(Optional.of(admin));
-                when(otpService.verifyOtp(admin, com.bakery.inventory.entity.OtpPurpose.ADMIN_INVENTORY_MANAGER_DELETION, "000000"))
+                when(otpService.verifyOtp("admin@bakery.com", com.bakery.inventory.entity.OtpPurpose.ADMIN_INVENTORY_MANAGER_DELETION, "000000"))
                                 .thenReturn(false);
 
                 var request = new com.bakery.inventory.dto.useraccount.AdminDeletionVerifyRequest("000000");
@@ -179,7 +175,6 @@ class UserAccountServiceImplTest {
                 userAccountService.confirmDeleteInventoryManager(10, 1, request);
 
                 verify(adminDeletionSecurityManager).consumeFinalAuthSession(10, 1, "valid-token-123");
-                verify(otpVerificationRepository).deleteByUserAccountId(1);
                 verify(userAccountRepository).delete(manager);
                 verify(userAccountRepository).flush();
         }

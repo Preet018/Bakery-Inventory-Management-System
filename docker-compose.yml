@@ -1,4 +1,6 @@
 # Redis only: MySQL runs locally. Start with `docker compose up -d`.
+name: bakery-inventory
+
 services:
   redis:
     image: redis:7-alpine

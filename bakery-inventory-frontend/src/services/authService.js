@@ -23,26 +23,26 @@ export const authService = {
   // Verify registration OTP and create customer account
   verifyRegistration: async (verificationData) => {
     // verificationData = { email, otp }
-    const response = await axiosInstance.post('/api/auth/verify-registration', verificationData);
+    const response = await axiosInstance.post('/api/auth/verify', verificationData);
     return response.data;
   },
 
   // Resend OTP for pending registration
   resendRegistrationOtp: async (email) => {
-    const response = await axiosInstance.post(`/api/auth/register/resend-otp?email=${encodeURIComponent(email)}`);
+    const response = await axiosInstance.post(`/api/auth/resend-otp?email=${encodeURIComponent(email)}`);
     return response.data;
   },
 
   // Verify email using OTP code (for legacy/manager accounts or fallback)
   verifyEmail: async (verificationData) => {
     // verificationData = { email, otp }
-    const response = await axiosInstance.post('/api/auth/verify-email', verificationData);
+    const response = await axiosInstance.post('/api/auth/verify', verificationData);
     return response.data;
   },
 
   // Request new email verification OTP
   requestVerificationOtp: async (email) => {
-    const response = await axiosInstance.post(`/api/auth/request-verification?email=${encodeURIComponent(email)}`);
+    const response = await axiosInstance.post(`/api/auth/resend-otp?email=${encodeURIComponent(email)}`);
     return response.data;
   },
 

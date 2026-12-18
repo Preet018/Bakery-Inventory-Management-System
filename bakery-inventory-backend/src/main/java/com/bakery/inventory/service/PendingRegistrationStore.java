@@ -1,71 +1,87 @@
 package com.bakery.inventory.service;
 
 import com.bakery.inventory.dto.auth.PendingRegistration;
-import org.springframework.scheduling.annotation.Scheduled;
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.script.RedisScript;
 import org.springframework.stereotype.Component;
 
-import java.time.LocalDateTime;
+import java.time.Duration;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.concurrent.ConcurrentHashMap;
 
+/**
+ * Pending signups and their username reservations live in Redis and expire on their own.
+ * The username key maps a lowercased username to the email that holds it.
+ */
 @Component
+@RequiredArgsConstructor
 public class PendingRegistrationStore {
 
-    private final Map<String, PendingRegistration> store = new ConcurrentHashMap<>();
+    static final Duration TTL = Duration.ofMinutes(30);
 
-    public void save(PendingRegistration pending) {
-        if (pending != null && pending.getEmail() != null) {
-            store.put(pending.getEmail().trim().toLowerCase(), pending);
+    // KEYS: pending hash, username key. ARGV: username, email, passwordHash, ttl seconds.
+    private static final RedisScript<Long> SAVE = RedisScript.of("""
+            redis.call('DEL', KEYS[1])
+            redis.call('HSET', KEYS[1], 'username', ARGV[1], 'email', ARGV[2], 'passwordHash', ARGV[3])
+            redis.call('EXPIRE', KEYS[1], ARGV[4])
+            redis.call('SET', KEYS[2], ARGV[2], 'EX', ARGV[4])
+            return 1
+            """, Long.class);
+
+    private final StringRedisTemplate redisTemplate;
+
+    /** Claims the username for this email; true if it is free or already held by the same email. */
+    public boolean reserveUsername(String username, String email) {
+        String key = usernameKey(username);
+
+        if (Boolean.TRUE.equals(redisTemplate.opsForValue().setIfAbsent(key, email, TTL))) {
+            return true;
         }
+
+        return email.equals(redisTemplate.opsForValue().get(key));
+    }
+
+    public void releaseUsername(String username) {
+        redisTemplate.delete(usernameKey(username));
+    }
+
+    /** Saves (or replaces) the signup and restarts the TTL of both keys. */
+    public void save(PendingRegistration pending) {
+        redisTemplate.execute(
+                SAVE,
+                List.of(pendingKey(pending.email()), usernameKey(pending.username())),
+                pending.username(),
+                pending.email(),
+                pending.passwordHash(),
+                String.valueOf(TTL.toSeconds())
+        );
     }
 
     public Optional<PendingRegistration> findByEmail(String email) {
-        if (email == null) {
+        Map<Object, Object> fields = redisTemplate.opsForHash().entries(pendingKey(email));
+
+        if (fields.isEmpty()) {
             return Optional.empty();
         }
-        String key = email.trim().toLowerCase();
-        PendingRegistration pending = store.get(key);
-        if (pending == null) {
-            return Optional.empty();
-        }
-        if (pending.getExpiresAt() != null && pending.getExpiresAt().isBefore(LocalDateTime.now())) {
-            store.remove(key);
-            return Optional.empty();
-        }
-        return Optional.of(pending);
+
+        return Optional.of(new PendingRegistration(
+                (String) fields.get("username"),
+                (String) fields.get("email"),
+                (String) fields.get("passwordHash")
+        ));
     }
 
-    public void remove(String email) {
-        if (email != null) {
-            store.remove(email.trim().toLowerCase());
-        }
+    public void remove(PendingRegistration pending) {
+        redisTemplate.delete(List.of(pendingKey(pending.email()), usernameKey(pending.username())));
     }
 
-    public boolean isUsernamePending(String username, String excludeEmail) {
-        if (username == null || username.isBlank()) {
-            return false;
-        }
-        LocalDateTime now = LocalDateTime.now();
-        String excludeKey = excludeEmail != null ? excludeEmail.trim().toLowerCase() : "";
-
-        return store.values().stream().anyMatch(pending -> {
-            if (pending.getExpiresAt() != null && pending.getExpiresAt().isBefore(now)) {
-                return false;
-            }
-            if (pending.getEmail() != null && pending.getEmail().trim().toLowerCase().equals(excludeKey)) {
-                return false;
-            }
-            return username.trim().equalsIgnoreCase(pending.getUsername());
-        });
+    private static String pendingKey(String email) {
+        return "signup:pending:" + email;
     }
 
-    @Scheduled(fixedRate = 60000)
-    public void cleanupExpired() {
-        LocalDateTime now = LocalDateTime.now();
-        store.entrySet().removeIf(entry -> {
-            PendingRegistration p = entry.getValue();
-            return p == null || (p.getExpiresAt() != null && p.getExpiresAt().isBefore(now));
-        });
+    private static String usernameKey(String username) {
+        return "signup:username:" + username.trim().toLowerCase();
     }
 }

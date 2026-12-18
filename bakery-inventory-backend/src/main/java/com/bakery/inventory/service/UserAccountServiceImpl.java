@@ -4,7 +4,6 @@ import com.bakery.inventory.dto.useraccount.*;
 import com.bakery.inventory.entity.UserAccount;
 import com.bakery.inventory.exception.BusinessRuleException;
 import com.bakery.inventory.exception.ResourceNotFoundException;
-import com.bakery.inventory.repository.OtpVerificationRepository;
 import com.bakery.inventory.repository.UserAccountRepository;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
@@ -19,7 +18,6 @@ public class UserAccountServiceImpl implements UserAccountService {
         private static final String INVENTORY_MANAGER_ROLE = "INVENTORY_MANAGER";
 
         private final UserAccountRepository userAccountRepository;
-        private final OtpVerificationRepository otpVerificationRepository;
         private final OtpService otpService;
         private final com.bakery.inventory.security.AdminDeletionSecurityManager adminDeletionSecurityManager;
 
@@ -93,7 +91,7 @@ public class UserAccountServiceImpl implements UserAccountService {
                                         "The entered email does not match your registered administrator email address.");
                 }
 
-                otpService.generateAndSendOtp(admin, com.bakery.inventory.entity.OtpPurpose.ADMIN_INVENTORY_MANAGER_DELETION);
+                otpService.generateAndSendOtp(admin.getEmail(), com.bakery.inventory.entity.OtpPurpose.ADMIN_INVENTORY_MANAGER_DELETION);
                 adminDeletionSecurityManager.createPendingOtpSession(adminUserId, targetManagerId, 5);
 
                 return new AdminDeletionOtpResponse(
@@ -111,7 +109,7 @@ public class UserAccountServiceImpl implements UserAccountService {
                                 .orElseThrow(() -> new ResourceNotFoundException("Administrator account not found."));
 
                 boolean valid = otpService.verifyOtp(
-                                admin,
+                                admin.getEmail(),
                                 com.bakery.inventory.entity.OtpPurpose.ADMIN_INVENTORY_MANAGER_DELETION,
                                 request.getOtp().trim()
                 );
@@ -139,7 +137,6 @@ public class UserAccountServiceImpl implements UserAccountService {
                 }
 
                 try {
-                        otpVerificationRepository.deleteByUserAccountId(targetManager.getId());
                         userAccountRepository.delete(targetManager);
                         userAccountRepository.flush();
                 } catch (Exception e) {

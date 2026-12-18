@@ -1,174 +1,98 @@
 package com.bakery.inventory.service;
 
+import com.bakery.inventory.RedisTestSupport;
 import com.bakery.inventory.entity.OtpPurpose;
-import com.bakery.inventory.entity.OtpVerification;
-import com.bakery.inventory.entity.UserAccount;
-import com.bakery.inventory.repository.OtpVerificationRepository;
+import com.bakery.inventory.exception.BadRequestException;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
-import org.mockito.Mock;
-import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.security.crypto.password.PasswordEncoder;
-
-import java.time.LocalDateTime;
-import java.util.Optional;
+import org.mockito.ArgumentCaptor;
+import org.springframework.data.redis.core.StringRedisTemplate;
 
 import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
-@ExtendWith(MockitoExtension.class)
 class OtpServiceImplTest {
 
-    @Mock
-    private OtpVerificationRepository otpVerificationRepository;
+    private static final String EMAIL = "user@example.com";
 
-    @Mock
-    private PasswordEncoder passwordEncoder;
-
-    @Mock
+    private StringRedisTemplate redis;
     private EmailService emailService;
-
-    @InjectMocks
     private OtpServiceImpl otpService;
 
-    private UserAccount createUser() {
-        UserAccount user = new UserAccount();
-        user.setId(1);
-        user.setEmail("customer@test.com");
-        user.setUsername("customer");
-        user.setEmailVerified(false);
-        user.setActive(true);
-        return user;
+    @BeforeEach
+    void setUp() {
+        redis = RedisTestSupport.cleanTemplate();
+        emailService = mock(EmailService.class);
+        otpService = new OtpServiceImpl(redis, emailService);
     }
 
-    private OtpVerification createVerification(
-            UserAccount user,
-            LocalDateTime expiresAt
-    ) {
-        OtpVerification verification =
-                new OtpVerification();
+    private String issueOtp(OtpPurpose purpose) {
+        otpService.generateAndSendOtp(EMAIL, purpose);
 
-        verification.setId(1L);
-        verification.setUserAccount(user);
-        verification.setCodeHash("encoded-otp");
-        verification.setPurpose(
-                OtpPurpose.EMAIL_VERIFICATION
-        );
-        verification.setExpiresAt(expiresAt);
-        verification.setAttempts(0);
-        verification.setCreatedAt(
-                LocalDateTime.now().minusMinutes(1)
-        );
-
-        return verification;
+        ArgumentCaptor<String> otp = ArgumentCaptor.forClass(String.class);
+        verify(emailService, atLeastOnce()).sendOtpEmail(eq(EMAIL), otp.capture(), eq(purpose));
+        return otp.getValue();
     }
 
     @Test
-    void verifyOtp_shouldReturnTrue_whenOtpIsValid() {
-        UserAccount user = createUser();
+    void verifyOtp_shouldAcceptCorrectCodeOnlyOnce() {
+        String otp = issueOtp(OtpPurpose.EMAIL_VERIFICATION);
 
-        OtpVerification verification =
-                createVerification(
-                        user,
-                        LocalDateTime.now().plusMinutes(5)
-                );
-
-        when(otpVerificationRepository
-                .findTopByUserAccountIdAndPurposeAndUsedAtIsNullOrderByCreatedAtDesc(
-                        1,
-                        OtpPurpose.EMAIL_VERIFICATION
-                ))
-                .thenReturn(Optional.of(verification));
-
-        when(passwordEncoder.matches(
-                "123456",
-                "encoded-otp"
-        )).thenReturn(true);
-
-        boolean result =
-                otpService.verifyOtp(
-                        user,
-                        OtpPurpose.EMAIL_VERIFICATION,
-                        "123456"
-                );
-
-        assertTrue(result);
-        assertEquals(1, verification.getAttempts());
-        assertNotNull(verification.getUsedAt());
-
-        verify(otpVerificationRepository)
-                .save(verification);
+        assertTrue(otp.matches("\\d{6}"));
+        assertTrue(otpService.verifyOtp(EMAIL, OtpPurpose.EMAIL_VERIFICATION, otp));
+        assertFalse(otpService.verifyOtp(EMAIL, OtpPurpose.EMAIL_VERIFICATION, otp));
     }
 
     @Test
-    void verifyOtp_shouldReturnFalse_whenOtpIsInvalid() {
-        UserAccount user = createUser();
+    void verifyOtp_shouldMatchEmailCaseInsensitivelyAndKeepPurposesSeparate() {
+        String otp = issueOtp(OtpPurpose.PASSWORD_RESET);
 
-        OtpVerification verification =
-                createVerification(
-                        user,
-                        LocalDateTime.now().plusMinutes(5)
-                );
-
-        when(otpVerificationRepository
-                .findTopByUserAccountIdAndPurposeAndUsedAtIsNullOrderByCreatedAtDesc(
-                        1,
-                        OtpPurpose.EMAIL_VERIFICATION
-                ))
-                .thenReturn(Optional.of(verification));
-
-        when(passwordEncoder.matches(
-                "wrong-otp",
-                "encoded-otp"
-        )).thenReturn(false);
-
-        boolean result =
-                otpService.verifyOtp(
-                        user,
-                        OtpPurpose.EMAIL_VERIFICATION,
-                        "wrong-otp"
-                );
-
-        assertFalse(result);
-        assertEquals(1, verification.getAttempts());
-        assertNull(verification.getUsedAt());
-
-        verify(otpVerificationRepository)
-                .save(verification);
+        assertFalse(otpService.verifyOtp(EMAIL, OtpPurpose.ACCOUNT_DELETION, otp));
+        assertTrue(otpService.verifyOtp(" User@Example.com ", OtpPurpose.PASSWORD_RESET, otp));
     }
 
     @Test
-    void verifyOtp_shouldReturnFalse_whenOtpIsExpired() {
-        UserAccount user = createUser();
+    void verifyOtp_shouldBurnCodeAfterMaxWrongAttempts() {
+        String otp = issueOtp(OtpPurpose.EMAIL_VERIFICATION);
+        String wrong = otp.equals("000000") ? "111111" : "000000";
 
-        OtpVerification verification =
-                createVerification(
-                        user,
-                        LocalDateTime.now().minusMinutes(1)
-                );
+        for (int i = 0; i < OtpServiceImpl.MAX_ATTEMPTS; i++) {
+            assertFalse(otpService.verifyOtp(EMAIL, OtpPurpose.EMAIL_VERIFICATION, wrong));
+        }
 
-        when(otpVerificationRepository
-                .findTopByUserAccountIdAndPurposeAndUsedAtIsNullOrderByCreatedAtDesc(
-                        1,
-                        OtpPurpose.EMAIL_VERIFICATION
-                ))
-                .thenReturn(Optional.of(verification));
+        assertFalse(otpService.verifyOtp(EMAIL, OtpPurpose.EMAIL_VERIFICATION, otp));
+    }
 
-        boolean result =
-                otpService.verifyOtp(
-                        user,
-                        OtpPurpose.EMAIL_VERIFICATION,
-                        "123456"
-                );
+    @Test
+    void verifyOtp_shouldAcceptCorrectCodeAfterFewerWrongAttempts() {
+        String otp = issueOtp(OtpPurpose.EMAIL_VERIFICATION);
+        String wrong = otp.equals("000000") ? "111111" : "000000";
 
-        assertFalse(result);
+        for (int i = 0; i < OtpServiceImpl.MAX_ATTEMPTS - 1; i++) {
+            assertFalse(otpService.verifyOtp(EMAIL, OtpPurpose.EMAIL_VERIFICATION, wrong));
+        }
 
-        verify(passwordEncoder, never())
-                .matches(anyString(), anyString());
+        assertTrue(otpService.verifyOtp(EMAIL, OtpPurpose.EMAIL_VERIFICATION, otp));
+    }
 
-        verify(otpVerificationRepository, never())
-                .save(any(OtpVerification.class));
+    @Test
+    void generateAndSendOtp_shouldEnforceResendCooldownAndSetExpiry() {
+        issueOtp(OtpPurpose.EMAIL_VERIFICATION);
+
+        assertThrows(BadRequestException.class,
+                () -> otpService.generateAndSendOtp(EMAIL, OtpPurpose.EMAIL_VERIFICATION));
+
+        verify(emailService, times(1)).sendOtpEmail(anyString(), anyString(), any());
+
+        Long ttl = redis.getExpire("otp:EMAIL_VERIFICATION:" + EMAIL);
+        assertTrue(ttl > 0 && ttl <= OtpServiceImpl.OTP_EXPIRY_SECONDS);
+    }
+
+    @Test
+    void verifyOtp_shouldRejectWhenNoCodeWasIssued() {
+        assertFalse(otpService.verifyOtp(EMAIL, OtpPurpose.EMAIL_VERIFICATION, "123456"));
+        assertFalse(otpService.verifyOtp(null, OtpPurpose.EMAIL_VERIFICATION, "123456"));
     }
 }

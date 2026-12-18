@@ -1,112 +1,98 @@
 package com.bakery.inventory.service;
 
 import com.bakery.inventory.entity.OtpPurpose;
-import com.bakery.inventory.entity.OtpVerification;
-import com.bakery.inventory.entity.UserAccount;
 import com.bakery.inventory.exception.BadRequestException;
-import com.bakery.inventory.repository.OtpVerificationRepository;
 import lombok.RequiredArgsConstructor;
-import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.script.RedisScript;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.security.SecureRandom;
-import java.time.LocalDateTime;
+import java.util.List;
 
+/**
+ * One OTP per (purpose, email) lives in a Redis hash {code, attempts} that expires on its own,
+ * so there is no table and no cleanup job. Both scripts run atomically inside Redis.
+ */
 @Service
 @RequiredArgsConstructor
 public class OtpServiceImpl implements OtpService {
 
-    private static final int OTP_EXPIRY_MINUTES = 5;
-    private static final int MAX_ATTEMPTS = 5;
-    private static final int RESEND_COOLDOWN_SECONDS = 60;
+    static final int OTP_EXPIRY_SECONDS = 5 * 60;
+    static final int MAX_ATTEMPTS = 5;
+    static final int RESEND_COOLDOWN_SECONDS = 60;
 
-    private final OtpVerificationRepository otpVerificationRepository;
-    private final PasswordEncoder passwordEncoder;
+    // KEYS: otp hash, cooldown flag. ARGV: code, expiry, cooldown. Returns 0 while the cooldown flag exists.
+    private static final RedisScript<Long> ISSUE = RedisScript.of("""
+            if not redis.call('SET', KEYS[2], '1', 'NX', 'EX', ARGV[3]) then return 0 end
+            redis.call('DEL', KEYS[1])
+            redis.call('HSET', KEYS[1], 'code', ARGV[1], 'attempts', 0)
+            redis.call('EXPIRE', KEYS[1], ARGV[2])
+            return 1
+            """, Long.class);
+
+    // KEYS: otp hash. ARGV: submitted code, max attempts. A match or the last allowed miss deletes the OTP.
+    private static final RedisScript<Long> CHECK = RedisScript.of("""
+            local code = redis.call('HGET', KEYS[1], 'code')
+            if not code then return 0 end
+            local attempts = redis.call('HINCRBY', KEYS[1], 'attempts', 1)
+            if code == ARGV[1] then redis.call('DEL', KEYS[1]) return 1 end
+            if attempts >= tonumber(ARGV[2]) then redis.call('DEL', KEYS[1]) end
+            return 0
+            """, Long.class);
+
+    private final StringRedisTemplate redisTemplate;
     private final EmailService emailService;
 
     private final SecureRandom secureRandom = new SecureRandom();
 
     @Override
-    @Transactional
-    public void generateAndSendOtp(UserAccount userAccount, OtpPurpose purpose) {
-        LocalDateTime now = LocalDateTime.now();
+    public void generateAndSendOtp(String email, OtpPurpose purpose) {
+        String normalizedEmail = normalize(email);
+        String otp = String.format("%06d", secureRandom.nextInt(1_000_000));
 
-        OtpVerification latestVerification = otpVerificationRepository
-                        .findTopByUserAccountIdAndPurposeAndUsedAtIsNullOrderByCreatedAtDesc(
-                                userAccount.getId(),
-                                purpose
-                        )
-                        .orElse(null);
+        Long issued = redisTemplate.execute(
+                ISSUE,
+                List.of(otpKey(purpose, normalizedEmail), cooldownKey(purpose, normalizedEmail)),
+                otp,
+                String.valueOf(OTP_EXPIRY_SECONDS),
+                String.valueOf(RESEND_COOLDOWN_SECONDS)
+        );
 
-        if (latestVerification != null && latestVerification.getCreatedAt().plusSeconds(RESEND_COOLDOWN_SECONDS).isAfter(now)) {
-
+        if (issued == null || issued == 0) {
             throw new BadRequestException(
                     "Please wait before requesting another OTP."
             );
         }
 
-        otpVerificationRepository.invalidateActiveVerifications(userAccount.getId(), purpose);
-
-        String otp = generateOtp();
-
-        OtpVerification verification = new OtpVerification();
-
-        verification.setUserAccount(userAccount);
-        verification.setCodeHash(passwordEncoder.encode(otp));
-        verification.setPurpose(purpose);
-        verification.setExpiresAt(now.plusMinutes(OTP_EXPIRY_MINUTES));
-        verification.setAttempts(0);
-        verification.setCreatedAt(now);
-
-        otpVerificationRepository.save(verification);
-
-        emailService.sendOtpEmail(userAccount.getEmail(), otp, purpose);
+        emailService.sendOtpEmail(normalizedEmail, otp, purpose);
     }
 
     @Override
-    @Transactional
-    public boolean verifyOtp(UserAccount userAccount, OtpPurpose purpose, String otp) {
-        OtpVerification verification = otpVerificationRepository
-                        .findTopByUserAccountIdAndPurposeAndUsedAtIsNullOrderByCreatedAtDesc(
-                                userAccount.getId(),
-                                purpose
-                        )
-                        .orElse(null);
-
-        if (verification == null) {
+    public boolean verifyOtp(String email, OtpPurpose purpose, String otp) {
+        if (email == null || otp == null) {
             return false;
         }
 
-        LocalDateTime now = LocalDateTime.now();
+        Long matched = redisTemplate.execute(
+                CHECK,
+                List.of(otpKey(purpose, normalize(email))),
+                otp.trim(),
+                String.valueOf(MAX_ATTEMPTS)
+        );
 
-        if (verification.getExpiresAt().isBefore(now)) {
-            return false;
-        }
-
-        if (verification.getAttempts() >= MAX_ATTEMPTS) {
-            return false;
-        }
-
-        verification.setAttempts(verification.getAttempts() + 1);
-
-        boolean valid = passwordEncoder.matches(otp, verification.getCodeHash());
-
-        if (!valid) {
-            otpVerificationRepository.save(verification);
-            return false;
-        }
-
-        verification.setUsedAt(now);
-
-        otpVerificationRepository.save(verification);
-
-        return true;
+        return matched != null && matched == 1;
     }
 
-    private String generateOtp() {
-        int otpNumber = secureRandom.nextInt(1_000_000);
+    private static String normalize(String email) {
+        return email.trim().toLowerCase();
+    }
 
-        return String.format("%06d", otpNumber);
+    private static String otpKey(OtpPurpose purpose, String email) {
+        return "otp:" + purpose + ":" + email;
+    }
+
+    private static String cooldownKey(OtpPurpose purpose, String email) {
+        return "otp:cooldown:" + purpose + ":" + email;
     }
 }

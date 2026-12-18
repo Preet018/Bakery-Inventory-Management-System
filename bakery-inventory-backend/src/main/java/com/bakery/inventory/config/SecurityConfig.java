@@ -149,10 +149,8 @@ public class SecurityConfig {
                         // Authentication & Webhook endpoints remain public.
                         .requestMatchers(
                                 "/api/auth/register",
-                                "/api/auth/register/**",
-                                "/api/auth/verify-registration",
-                                "/api/auth/verify-email",
-                                "/api/auth/request-verification",
+                                "/api/auth/verify",
+                                "/api/auth/resend-otp",
                                 "/api/auth/login",
                                 "/api/auth/change-password",
                                 "/api/auth/password-reset/**",

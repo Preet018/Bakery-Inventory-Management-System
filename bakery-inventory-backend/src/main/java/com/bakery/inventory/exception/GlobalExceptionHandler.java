@@ -65,6 +65,18 @@ public class GlobalExceptionHandler {
                                 request);
         }
 
+        @ExceptionHandler(TooManyRequestsException.class)
+        public ResponseEntity<ErrorResponse> handleTooManyRequests(TooManyRequestsException exception,
+                        HttpServletRequest request) {
+                log.info("Rate limit hit at {}", request.getRequestURI());
+                return buildResponse(
+                                HttpStatus.TOO_MANY_REQUESTS,
+                                "TOO_MANY_REQUESTS",
+                                exception.getMessage(),
+                                null,
+                                request);
+        }
+
         @ExceptionHandler(BusinessRuleException.class)
         public ResponseEntity<ErrorResponse> handleBusinessRule(BusinessRuleException exception,
                         HttpServletRequest request) {

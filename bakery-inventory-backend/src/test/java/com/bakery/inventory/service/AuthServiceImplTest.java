@@ -5,6 +5,8 @@ import com.bakery.inventory.dto.auth.LoginResponse;
 import com.bakery.inventory.entity.Role;
 import com.bakery.inventory.entity.UserAccount;
 import com.bakery.inventory.exception.EmailNotVerifiedException;
+import com.bakery.inventory.exception.BadRequestException;
+import com.bakery.inventory.exception.BusinessRuleException;
 import com.bakery.inventory.security.CustomUserDetails;
 import com.bakery.inventory.security.JwtService;
 import com.bakery.inventory.entity.OtpPurpose;
@@ -53,9 +55,6 @@ class AuthServiceImplTest {
 
         @Mock
         private OtpService otpService;
-
-        @Mock
-        private EmailService emailService;
 
         @Mock
         private PendingRegistrationStore pendingRegistrationStore;
@@ -190,7 +189,7 @@ class AuthServiceImplTest {
 
                 authService.sendPasswordResetOtp("customer");
 
-                verify(otpService).generateAndSendOtp(user, OtpPurpose.PASSWORD_RESET);
+                verify(otpService).generateAndSendOtp("customer@test.com", OtpPurpose.PASSWORD_RESET);
         }
 
         @Test
@@ -216,88 +215,119 @@ class AuthServiceImplTest {
         void registerCustomer_shouldSaveToPendingStoreAndSendOtp_withoutCreatingUserAccount() {
                 AccountRegistrationRequest request = new AccountRegistrationRequest();
                 request.setUsername("newuser");
+                request.setEmail("NewUser@Example.com");
+                request.setPassword("password123");
+
+                when(userAccountRepository.findByUsername("newuser")).thenReturn(Optional.empty());
+                when(userAccountRepository.findByEmail("newuser@example.com")).thenReturn(Optional.empty());
+                when(pendingRegistrationStore.reserveUsername("newuser", "newuser@example.com")).thenReturn(true);
+                when(pendingRegistrationStore.findByEmail("newuser@example.com")).thenReturn(Optional.empty());
+                when(passwordEncoder.encode("password123")).thenReturn("hashedValue");
+
+                authService.registerCustomer(request);
+
+                verify(otpService).generateAndSendOtp("newuser@example.com", OtpPurpose.EMAIL_VERIFICATION);
+                verify(pendingRegistrationStore).save(
+                                new PendingRegistration("newuser", "newuser@example.com", "hashedValue"));
+                verify(userAccountRepository, never()).save(any());
+        }
+
+        @Test
+        void registerCustomer_shouldRejectUsernameReservedByAnotherEmail() {
+                AccountRegistrationRequest request = new AccountRegistrationRequest();
+                request.setUsername("taken");
+                request.setEmail("second@example.com");
+                request.setPassword("password123");
+
+                when(userAccountRepository.findByUsername("taken")).thenReturn(Optional.empty());
+                when(userAccountRepository.findByEmail("second@example.com")).thenReturn(Optional.empty());
+                when(pendingRegistrationStore.reserveUsername("taken", "second@example.com")).thenReturn(false);
+
+                assertThrows(BusinessRuleException.class, () -> authService.registerCustomer(request));
+
+                verifyNoInteractions(otpService);
+                verify(pendingRegistrationStore, never()).save(any());
+        }
+
+        @Test
+        void registerCustomer_shouldKeepPendingSignupWhenOtpCooldownIsActive() {
+                AccountRegistrationRequest request = new AccountRegistrationRequest();
+                request.setUsername("newuser");
                 request.setEmail("newuser@example.com");
                 request.setPassword("password123");
 
                 when(userAccountRepository.findByUsername("newuser")).thenReturn(Optional.empty());
                 when(userAccountRepository.findByEmail("newuser@example.com")).thenReturn(Optional.empty());
-                when(pendingRegistrationStore.isUsernamePending("newuser", "newuser@example.com")).thenReturn(false);
-                when(pendingRegistrationStore.findByEmail("newuser@example.com")).thenReturn(Optional.empty());
-                when(passwordEncoder.encode(anyString())).thenReturn("hashedValue");
+                when(pendingRegistrationStore.reserveUsername("newuser", "newuser@example.com")).thenReturn(true);
+                doThrow(new BadRequestException("Please wait before requesting another OTP."))
+                                .when(otpService).generateAndSendOtp("newuser@example.com", OtpPurpose.EMAIL_VERIFICATION);
 
-                authService.registerCustomer(request);
+                assertThrows(BadRequestException.class, () -> authService.registerCustomer(request));
 
-                // Verify PendingRegistration saved
-                verify(pendingRegistrationStore).save(any(PendingRegistration.class));
-                // Verify email sent with OTP
-                verify(emailService).sendOtpEmail(eq("newuser@example.com"), anyString(),
-                                eq(OtpPurpose.EMAIL_VERIFICATION));
-                // Verify user account was NOT created in DB
-                verify(userAccountRepository, never()).save(any());
+                verify(pendingRegistrationStore, never()).save(any());
         }
 
         @Test
-        void verifyRegistration_shouldCreateUserAccount_whenOtpIsValid() {
-                PendingRegistration pending = PendingRegistration.builder()
-                                .username("newuser")
-                                .email("newuser@example.com")
-                                .passwordHash("hashedPassword")
-                                .otpHash("hashedOtp")
-                                .createdAt(java.time.LocalDateTime.now())
-                                .expiresAt(java.time.LocalDateTime.now().plusMinutes(5))
-                                .attempts(0)
-                                .build();
+        void verify_shouldCreateUserAccount_whenPendingSignupOtpIsValid() {
+                PendingRegistration pending = new PendingRegistration("newuser", "newuser@example.com", "hashedPassword");
 
                 Role role = new Role();
                 role.setId(1);
                 role.setName("CUSTOMER");
 
                 when(pendingRegistrationStore.findByEmail("newuser@example.com")).thenReturn(Optional.of(pending));
-                when(passwordEncoder.matches("123456", "hashedOtp")).thenReturn(true);
+                when(otpService.verifyOtp("newuser@example.com", OtpPurpose.EMAIL_VERIFICATION, "123456")).thenReturn(true);
                 when(userAccountRepository.findByUsername("newuser")).thenReturn(Optional.empty());
                 when(userAccountRepository.findByEmail("newuser@example.com")).thenReturn(Optional.empty());
                 when(roleRepository.findByName("CUSTOMER")).thenReturn(Optional.of(role));
 
-                EmailVerificationRequest request = new EmailVerificationRequest();
-                request.setEmail("newuser@example.com");
-                request.setOtp("123456");
+                authService.verify(new EmailVerificationRequest("newuser@example.com", "123456"));
 
-                authService.verifyRegistration(request);
-
-                // Verify UserAccount created with emailVerified = true
                 verify(userAccountRepository).save(argThat(user -> user.getUsername().equals("newuser") &&
                                 user.getEmail().equals("newuser@example.com") &&
                                 user.getPasswordHash().equals("hashedPassword") &&
                                 user.isEmailVerified() &&
                                 user.isActive()));
-                // Verify pending registration removed
-                verify(pendingRegistrationStore).remove("newuser@example.com");
+                verify(pendingRegistrationStore).remove(pending);
         }
 
         @Test
-        void verifyRegistration_shouldThrowException_whenOtpIsInvalid() {
-                PendingRegistration pending = PendingRegistration.builder()
-                                .username("newuser")
-                                .email("newuser@example.com")
-                                .passwordHash("hashedPassword")
-                                .otpHash("hashedOtp")
-                                .createdAt(java.time.LocalDateTime.now())
-                                .expiresAt(java.time.LocalDateTime.now().plusMinutes(5))
-                                .attempts(0)
-                                .build();
+        void verify_shouldThrowAndKeepPendingSignup_whenOtpIsInvalid() {
+                PendingRegistration pending = new PendingRegistration("newuser", "newuser@example.com", "hashedPassword");
 
                 when(pendingRegistrationStore.findByEmail("newuser@example.com")).thenReturn(Optional.of(pending));
-                when(passwordEncoder.matches("999999", "hashedOtp")).thenReturn(false);
+                when(otpService.verifyOtp("newuser@example.com", OtpPurpose.EMAIL_VERIFICATION, "999999")).thenReturn(false);
 
-                EmailVerificationRequest request = new EmailVerificationRequest();
-                request.setEmail("newuser@example.com");
-                request.setOtp("999999");
+                assertThrows(BadRequestException.class,
+                                () -> authService.verify(new EmailVerificationRequest("newuser@example.com", "999999")));
 
-                assertThrows(com.bakery.inventory.exception.BadRequestException.class,
-                                () -> authService.verifyRegistration(request));
-
-                // UserAccount must not be saved
                 verify(userAccountRepository, never()).save(any());
-                verify(pendingRegistrationStore, never()).remove("newuser@example.com");
+                verify(pendingRegistrationStore, never()).remove(any());
+        }
+
+        @Test
+        void verify_shouldVerifyExistingUnverifiedManager_whenNoPendingSignup() {
+                UserAccount manager = createUser(5, "manager", "INVENTORY_MANAGER", true, false);
+
+                when(pendingRegistrationStore.findByEmail("manager@test.com")).thenReturn(Optional.empty());
+                when(userAccountRepository.findByEmail("manager@test.com")).thenReturn(Optional.of(manager));
+                when(otpService.verifyOtp("manager@test.com", OtpPurpose.EMAIL_VERIFICATION, "123456")).thenReturn(true);
+
+                authService.verify(new EmailVerificationRequest("manager@test.com", "123456"));
+
+                assertTrue(manager.isEmailVerified());
+                verify(userAccountRepository).save(manager);
+        }
+
+        @Test
+        void resendVerificationOtp_shouldRefreshPendingSignup() {
+                PendingRegistration pending = new PendingRegistration("newuser", "newuser@example.com", "hashedPassword");
+
+                when(pendingRegistrationStore.findByEmail("newuser@example.com")).thenReturn(Optional.of(pending));
+
+                authService.resendVerificationOtp("newuser@example.com");
+
+                verify(otpService).generateAndSendOtp("newuser@example.com", OtpPurpose.EMAIL_VERIFICATION);
+                verify(pendingRegistrationStore).save(pending);
         }
 }
