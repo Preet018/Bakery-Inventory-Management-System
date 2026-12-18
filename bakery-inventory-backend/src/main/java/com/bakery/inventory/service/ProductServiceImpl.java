@@ -17,6 +17,10 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -107,8 +111,11 @@ public class ProductServiceImpl implements ProductService {
     }
 
     @Override
-    public List<ProductResponse> getAllProducts() {
-        return mapToResponses(productRepository.findAll());
+    @Transactional(readOnly = true)
+    public Page<ProductResponse> searchProducts(Integer categoryId, Boolean active, String name, Pageable pageable) {
+        Page<Product> page = productRepository.search(categoryId, active, name, pageable);
+
+        return new PageImpl<>(mapToResponses(page.getContent()), pageable, page.getTotalElements());
     }
 
     @Override

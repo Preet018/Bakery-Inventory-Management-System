@@ -1,12 +1,15 @@
 package com.bakery.inventory.service;
 
+import com.bakery.inventory.dto.stocktransaction.StockTransactionFilter;
 import com.bakery.inventory.dto.stocktransaction.StockTransactionResponse;
 import com.bakery.inventory.entity.StockTransaction;
 import com.bakery.inventory.repository.StockTransactionRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
-import java.util.List;
 
 @Service
 @RequiredArgsConstructor
@@ -14,42 +17,17 @@ public class StockTransactionServiceImpl implements StockTransactionService {
     private final StockTransactionRepository stockTransactionRepository;
 
     @Override
-    public List<StockTransactionResponse> getAllTransactions() {
-
-        return stockTransactionRepository.findAll()
-                .stream()
-                .map(this::mapToResponse)
-                .toList();
-    }
-
-    @Override
-    public List<StockTransactionResponse> getTransactionsByProductId(
-            Integer productId
-    ) {
-
-        return stockTransactionRepository
-                .findByInventoryProductId(productId)
-                .stream()
-                .map(this::mapToResponse)
-                .toList();
-    }
-
-    @Override
-    public List<StockTransactionResponse> getTransactionsByCategoryId(Integer categoryId) {
-        return stockTransactionRepository
-                .findByInventoryProductCategoryId(categoryId)
-                .stream()
-                .map(this::mapToResponse)
-                .toList();
-    }
-
-    @Override
-    public List<StockTransactionResponse> getTransactionsByOrderId(Integer orderId) {
-        return stockTransactionRepository
-                .findByOrderId(orderId)
-                .stream()
-                .map(this::mapToResponse)
-                .toList();
+    @Transactional(readOnly = true)
+    public Page<StockTransactionResponse> searchTransactions(StockTransactionFilter filter, Pageable pageable) {
+        return stockTransactionRepository.search(
+                filter.productId(),
+                filter.categoryId(),
+                filter.orderId(),
+                filter.type(),
+                filter.from() == null ? null : filter.from().atStartOfDay(),
+                filter.to() == null ? null : filter.to().plusDays(1).atStartOfDay(),
+                pageable
+        ).map(this::mapToResponse);
     }
 
     private StockTransactionResponse mapToResponse(StockTransaction transaction) {

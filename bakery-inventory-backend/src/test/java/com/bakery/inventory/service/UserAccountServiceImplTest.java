@@ -6,6 +6,8 @@ import com.bakery.inventory.entity.UserAccount;
 import com.bakery.inventory.exception.BusinessRuleException;
 import com.bakery.inventory.repository.RoleRepository;
 import com.bakery.inventory.repository.UserAccountRepository;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -81,10 +83,10 @@ class UserAccountServiceImplTest {
                 UserAccount manager1 = createManager(1, true, "m1@test.com");
                 UserAccount manager2 = createManager(2, false, "m2@test.com");
 
-                when(userAccountRepository.findAllByRole_Name("INVENTORY_MANAGER"))
-                                .thenReturn(List.of(manager1, manager2));
+                when(userAccountRepository.findAllByRole_Name("INVENTORY_MANAGER", PageRequest.of(0, 20)))
+                                .thenReturn(new PageImpl<>(List.of(manager1, manager2)));
 
-                List<UserAccountResponse> result = userAccountService.getInventoryManagers();
+                List<UserAccountResponse> result = userAccountService.getInventoryManagers(PageRequest.of(0, 20)).getContent();
 
                 assertEquals(2, result.size());
                 assertEquals("manager", result.get(0).getUsername());

@@ -1,47 +1,31 @@
 package com.bakery.inventory.controller;
 
+import com.bakery.inventory.dto.stocktransaction.StockTransactionFilter;
 import com.bakery.inventory.dto.stocktransaction.StockTransactionResponse;
 import com.bakery.inventory.service.StockTransactionService;
-import jakarta.validation.constraints.Positive;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.web.PageableDefault;
+import org.springframework.data.web.PagedModel;
 import org.springframework.http.ResponseEntity;
-import org.springframework.validation.annotation.Validated;
-import org.springframework.web.bind.annotation.*;
-
-import java.util.List;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api/stock-transactions")
 @RequiredArgsConstructor
-@Validated
 public class StockTransactionController {
     private final StockTransactionService stockTransactionService;
 
+    /** e.g. ?productId=3&type=SALE&from=2026-12-01&to=2026-12-31&page=0&size=50 */
     @GetMapping
-    public ResponseEntity<List<StockTransactionResponse>> getAllTransactions() {
-        return ResponseEntity.ok(
-                stockTransactionService.getAllTransactions()
-        );
-    }
-
-    @GetMapping("/product/{productId}")
-    public ResponseEntity<List<StockTransactionResponse>> getTransactionsByProductId(@Positive(message = "Product ID must be positive") @PathVariable Integer productId) {
-        return ResponseEntity.ok(
-                stockTransactionService.getTransactionsByProductId(productId)
-        );
-    }
-
-    @GetMapping("/category/{categoryId}")
-    public ResponseEntity<List<StockTransactionResponse>> getTransactionsByCategoryId(@Positive(message = "Category ID must be positive") @PathVariable Integer categoryId) {
-        return ResponseEntity.ok(
-                stockTransactionService.getTransactionsByCategoryId(categoryId)
-        );
-    }
-
-    @GetMapping("/order/{orderId}")
-    public ResponseEntity<List<StockTransactionResponse>> getTransactionsByOrderId(@Positive(message = "Order ID must be positive") @PathVariable Integer orderId) {
-        return ResponseEntity.ok(
-                stockTransactionService.getTransactionsByOrderId(orderId)
-        );
+    public ResponseEntity<PagedModel<StockTransactionResponse>> searchTransactions(
+            StockTransactionFilter filter,
+            @PageableDefault(size = 50, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
+        return ResponseEntity.ok(new PagedModel<>(
+                stockTransactionService.searchTransactions(filter, Paging.allowSortBy(pageable, "id", "createdAt", "quantity", "type"))
+        ));
     }
 }

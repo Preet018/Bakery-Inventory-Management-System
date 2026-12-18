@@ -4,10 +4,13 @@ import com.bakery.inventory.dto.useraccount.*;
 
 import java.util.List;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+
 public interface UserAccountService {
     List<UserAccountResponse> getAllUsers();
 
-    List<UserAccountResponse> getInventoryManagers();
+    Page<UserAccountResponse> getInventoryManagers(Pageable pageable);
 
     UserAccountResponse getUserById(Integer id);
 

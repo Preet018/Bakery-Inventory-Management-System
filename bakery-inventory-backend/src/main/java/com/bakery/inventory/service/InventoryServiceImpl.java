@@ -13,6 +13,8 @@ import com.bakery.inventory.repository.InventoryRepository;
 import com.bakery.inventory.repository.OrderItemRepository;
 import com.bakery.inventory.repository.StockTransactionRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -39,8 +41,8 @@ public class InventoryServiceImpl implements InventoryService {
     }
 
     @Override
-    public List<InventoryResponse> getAllInventory() {
-        return mapAll(inventoryRepository.findAll());
+    public Page<InventoryResponse> getAllInventory(Pageable pageable) {
+        return mapPage(inventoryRepository.findAll(pageable));
     }
 
     @Override
@@ -101,13 +103,13 @@ public class InventoryServiceImpl implements InventoryService {
     }
 
     @Override
-    public List<InventoryResponse> getLowStockProducts() {
-        return mapAll(inventoryRepository.findLowStock(LocalDateTime.now()));
+    public Page<InventoryResponse> getLowStockProducts(Pageable pageable) {
+        return mapPage(inventoryRepository.findLowStock(LocalDateTime.now(), pageable));
     }
 
     @Override
-    public List<InventoryResponse> getOutOfStockProducts() {
-        return mapAll(inventoryRepository.findOutOfStock(LocalDateTime.now()));
+    public Page<InventoryResponse> getOutOfStockProducts(Pageable pageable) {
+        return mapPage(inventoryRepository.findOutOfStock(LocalDateTime.now(), pageable));
     }
 
     @Override
@@ -239,14 +241,12 @@ public class InventoryServiceImpl implements InventoryService {
                 );
     }
 
-    private List<InventoryResponse> mapAll(List<Inventory> inventories) {
+    private Page<InventoryResponse> mapPage(Page<Inventory> page) {
         Map<Integer, Integer> held = stockHolds.heldByProduct(
-                inventories.stream().map(inventory -> inventory.getProduct().getId()).toList()
+                page.getContent().stream().map(inventory -> inventory.getProduct().getId()).toList()
         );
 
-        return inventories.stream()
-                .map(inventory -> mapToResponse(inventory, held.getOrDefault(inventory.getProduct().getId(), 0)))
-                .toList();
+        return page.map(inventory -> mapToResponse(inventory, held.getOrDefault(inventory.getProduct().getId(), 0)));
     }
 
     private InventoryResponse mapToResponse(Inventory inventory, int held) {

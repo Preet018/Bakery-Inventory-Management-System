@@ -3,12 +3,13 @@ package com.bakery.inventory.service;
 import com.bakery.inventory.dto.inventory.*;
 import com.bakery.inventory.entity.CustomerOrder;
 
-import java.util.List;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 
 public interface InventoryService {
     InventoryResponse getInventoryByProductId(Integer productId);
 
-    List<InventoryResponse> getAllInventory();
+    Page<InventoryResponse> getAllInventory(Pageable pageable);
 
     InventoryResponse purchaseStock(Integer productId, StockPurchaseRequest request);
 
@@ -18,9 +19,9 @@ public interface InventoryService {
 
     InventoryResponse updateMinimumStock(Integer productId, MinimumStockUpdateRequest request);
 
-    List<InventoryResponse> getLowStockProducts();
+    Page<InventoryResponse> getLowStockProducts(Pageable pageable);
 
-    List<InventoryResponse> getOutOfStockProducts();
+    Page<InventoryResponse> getOutOfStockProducts(Pageable pageable);
 
     InventoryResponse recordDamage(Integer productId, StockDamageRequest request);
 

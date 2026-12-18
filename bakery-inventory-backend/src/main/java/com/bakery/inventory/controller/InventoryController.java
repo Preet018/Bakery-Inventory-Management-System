@@ -5,6 +5,9 @@ import com.bakery.inventory.service.InventoryService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Positive;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
+import org.springframework.data.web.PagedModel;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
@@ -16,13 +19,15 @@ import java.util.List;
 @RequiredArgsConstructor
 @Validated
 public class InventoryController {
+    private static final String[] INVENTORY_SORTS = {"id", "quantity", "minimumStock"};
+
     private final InventoryService inventoryService;
 
     @GetMapping
-    public ResponseEntity<List<InventoryResponse>> getAllInventory() {
-        return ResponseEntity.ok(
-                inventoryService.getAllInventory()
-        );
+    public ResponseEntity<PagedModel<InventoryResponse>> getAllInventory(@PageableDefault(sort = "id") Pageable pageable) {
+        return ResponseEntity.ok(new PagedModel<>(
+                inventoryService.getAllInventory(Paging.allowSortBy(pageable, INVENTORY_SORTS))
+        ));
     }
 
     @GetMapping("/{productId}")
@@ -33,17 +38,17 @@ public class InventoryController {
     }
 
     @GetMapping("/low-stock")
-    public ResponseEntity<List<InventoryResponse>> getLowStockProducts() {
-        return ResponseEntity.ok(
-                inventoryService.getLowStockProducts()
-        );
+    public ResponseEntity<PagedModel<InventoryResponse>> getLowStockProducts(@PageableDefault(sort = "id") Pageable pageable) {
+        return ResponseEntity.ok(new PagedModel<>(
+                inventoryService.getLowStockProducts(Paging.allowSortBy(pageable, INVENTORY_SORTS))
+        ));
     }
 
     @GetMapping("/out-of-stock")
-    public ResponseEntity<List<InventoryResponse>> getOutOfStockProducts() {
-        return ResponseEntity.ok(
-                inventoryService.getOutOfStockProducts()
-        );
+    public ResponseEntity<PagedModel<InventoryResponse>> getOutOfStockProducts(@PageableDefault(sort = "id") Pageable pageable) {
+        return ResponseEntity.ok(new PagedModel<>(
+                inventoryService.getOutOfStockProducts(Paging.allowSortBy(pageable, INVENTORY_SORTS))
+        ));
     }
 
     @PostMapping("/{productId}/purchase")

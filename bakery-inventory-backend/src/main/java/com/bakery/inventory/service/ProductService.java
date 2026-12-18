@@ -1,5 +1,8 @@
 package com.bakery.inventory.service;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+
 import com.bakery.inventory.dto.product.ProductCreateRequest;
 import com.bakery.inventory.dto.product.ProductResponse;
 import com.bakery.inventory.dto.product.ProductUpdateRequest;
@@ -12,7 +15,7 @@ import java.util.List;
 public interface ProductService {
     ProductResponse createProduct(ProductCreateRequest request, List<MultipartFile> images) throws IOException;
 
-    List<ProductResponse> getAllProducts();
+    Page<ProductResponse> searchProducts(Integer categoryId, Boolean active, String name, Pageable pageable);
 
     ProductResponse getProductById(Integer id);
 

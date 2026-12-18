@@ -1,5 +1,8 @@
 package com.bakery.inventory.service;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+
 import com.bakery.inventory.dto.supplier.SupplierRequest;
 import com.bakery.inventory.dto.supplier.SupplierResponse;
 
@@ -9,7 +12,7 @@ public interface SupplierService {
 
     SupplierResponse createSupplier(SupplierRequest request);
 
-    List<SupplierResponse> getAllSuppliers();
+    Page<SupplierResponse> searchSuppliers(Boolean active, String name, Pageable pageable);
 
     SupplierResponse getSupplierById(Integer id);
 

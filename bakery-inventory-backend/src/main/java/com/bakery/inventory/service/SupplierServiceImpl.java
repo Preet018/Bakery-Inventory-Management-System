@@ -6,6 +6,8 @@ import com.bakery.inventory.entity.Supplier;
 import com.bakery.inventory.exception.ResourceNotFoundException;
 import com.bakery.inventory.repository.SupplierRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -33,11 +35,8 @@ public class SupplierServiceImpl implements SupplierService {
 
 
     @Override
-    public List<SupplierResponse> getAllSuppliers() {
-        return supplierRepository.findAll()
-                .stream()
-                .map(this::mapToResponse)
-                .toList();
+    public Page<SupplierResponse> searchSuppliers(Boolean active, String name, Pageable pageable) {
+        return supplierRepository.search(active, name, pageable).map(this::mapToResponse);
     }
 
     @Override

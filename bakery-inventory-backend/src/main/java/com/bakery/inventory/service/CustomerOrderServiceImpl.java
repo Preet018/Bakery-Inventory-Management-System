@@ -14,6 +14,9 @@ import com.bakery.inventory.repository.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -189,8 +192,14 @@ public class CustomerOrderServiceImpl implements CustomerOrderService {
 
         @Override
         @Transactional(readOnly = true)
-        public List<CustomerOrderResponse> getAllOrders() {
-                return mapToResponses(customerOrderRepository.findAllWithUserAndPayment());
+        public Page<CustomerOrderResponse> searchOrders(OrderStatus status, Integer userId, Pageable pageable) {
+                return mapPage(customerOrderRepository.search(status, userId, true, pageable));
+        }
+
+        @Override
+        @Transactional(readOnly = true)
+        public Page<CustomerOrderResponse> getMyOrders(Integer userId, Pageable pageable) {
+                return mapPage(customerOrderRepository.search(null, userId, false, pageable));
         }
 
         @Override
@@ -210,28 +219,6 @@ public class CustomerOrderServiceImpl implements CustomerOrderService {
                 }
 
                 return mapToResponse(order);
-        }
-
-        @Override
-        @Transactional(readOnly = true)
-        public List<CustomerOrderResponse> getOrdersByUserId(Integer userId, Integer requestingUserId, String requestingRole) {
-                if (!"ADMIN".equals(requestingRole) && !"INVENTORY_MANAGER".equals(requestingRole) && !userId.equals(requestingUserId)) {
-                    throw new AccessDeniedException(
-                            "You are not authorized to access these orders."
-                    );
-                }
-
-                userAccountRepository.findById(userId)
-                                .orElseThrow(() ->
-                                        new ResourceNotFoundException(
-                                                "User not found with id: " + userId
-                                        )
-                                );
-
-                // Customers don't see their unfinished checkouts; staff see everything. Cancelled orders stay in history.
-                boolean includeUnpaid = "ADMIN".equals(requestingRole) || "INVENTORY_MANAGER".equals(requestingRole);
-
-                return mapToResponses(customerOrderRepository.findByUserIdWithUserAndPayment(userId, includeUnpaid));
         }
 
         @Override
@@ -344,6 +331,10 @@ public class CustomerOrderServiceImpl implements CustomerOrderService {
         // The createOrder path passes its own payment response because it carries the Razorpay key id.
         private CustomerOrderResponse mapToResponse(CustomerOrder order, PaymentResponse paymentResponse) {
                 return toResponse(order, paymentResponse, itemsByOrder(List.of(order)).getOrDefault(order.getId(), List.of()));
+        }
+
+        private Page<CustomerOrderResponse> mapPage(Page<CustomerOrder> page) {
+                return new PageImpl<>(mapToResponses(page.getContent()), page.getPageable(), page.getTotalElements());
         }
 
         /** Maps orders with one extra query for all their items (and product names), whatever the number of orders. */

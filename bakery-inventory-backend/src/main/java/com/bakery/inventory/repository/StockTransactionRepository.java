@@ -1,25 +1,36 @@
 package com.bakery.inventory.repository;
 
 import com.bakery.inventory.entity.StockTransaction;
+import com.bakery.inventory.entity.StockTransactionType;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
-import java.util.List;
+import java.time.LocalDateTime;
 
 @Repository
 public interface StockTransactionRepository extends JpaRepository<StockTransaction, Integer> {
     // Each response names its product, so the product is fetched with the transaction instead of once per row.
-    @Override
     @EntityGraph(attributePaths = "inventory.product")
-    List<StockTransaction> findAll();
-
-    @EntityGraph(attributePaths = "inventory.product")
-    List<StockTransaction> findByInventoryProductId(Integer productId);
-
-    @EntityGraph(attributePaths = "inventory.product")
-    List<StockTransaction> findByInventoryProductCategoryId(Integer categoryId);
-
-    @EntityGraph(attributePaths = "inventory.product")
-    List<StockTransaction> findByOrderId(Integer orderId);
+    @Query("""
+            SELECT t
+            FROM StockTransaction t
+            WHERE (:productId IS NULL OR t.inventory.product.id = :productId)
+              AND (:categoryId IS NULL OR t.inventory.product.category.id = :categoryId)
+              AND (:orderId IS NULL OR t.order.id = :orderId)
+              AND (:type IS NULL OR t.type = :type)
+              AND (:from IS NULL OR t.createdAt >= :from)
+              AND (:to IS NULL OR t.createdAt < :to)
+            """)
+    Page<StockTransaction> search(@Param("productId") Integer productId,
+                                  @Param("categoryId") Integer categoryId,
+                                  @Param("orderId") Integer orderId,
+                                  @Param("type") StockTransactionType type,
+                                  @Param("from") LocalDateTime from,
+                                  @Param("to") LocalDateTime to,
+                                  Pageable pageable);
 }

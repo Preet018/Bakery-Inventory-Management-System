@@ -1,7 +1,10 @@
 package com.bakery.inventory.repository;
 
 import com.bakery.inventory.entity.CustomerOrder;
+import com.bakery.inventory.entity.OrderStatus;
 import jakarta.persistence.LockModeType;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
@@ -13,26 +16,29 @@ import java.util.Optional;
 
 @Repository
 public interface CustomerOrderRepository extends JpaRepository<CustomerOrder, Integer> {
-    // Fetch-joining the payment matters: as the inverse side of a one-to-one it would otherwise be loaded one query per order.
-    @Query("""
-            SELECT o
-            FROM CustomerOrder o
-            JOIN FETCH o.user
-            LEFT JOIN FETCH o.payment
-            ORDER BY o.createdAt DESC
-            """)
-    List<CustomerOrder> findAllWithUserAndPayment();
+    @Query("SELECT o.orderStatus AS status, COUNT(o) AS count FROM CustomerOrder o GROUP BY o.orderStatus")
+    List<StatusCount> countByStatus();
 
-    @Query("""
-            SELECT o
-            FROM CustomerOrder o
-            JOIN FETCH o.user
-            LEFT JOIN FETCH o.payment
-            WHERE o.user.id = :userId
+    interface StatusCount {
+        OrderStatus getStatus();
+
+        long getCount();
+    }
+
+    String SEARCH_FILTER = """
+            WHERE (:status IS NULL OR o.orderStatus = :status)
+              AND (:userId IS NULL OR o.user.id = :userId)
               AND (:includeUnpaid = true OR o.orderStatus <> com.bakery.inventory.entity.OrderStatus.PENDING_PAYMENT)
-            ORDER BY o.createdAt DESC
-            """)
-    List<CustomerOrder> findByUserIdWithUserAndPayment(@Param("userId") Integer userId, @Param("includeUnpaid") boolean includeUnpaid);
+            """;
+
+    // Fetch-joining the payment matters: as the inverse side of a one-to-one it would otherwise be loaded
+    // one query per order. Both joins are to-one, so the database can still page the rows.
+    @Query(value = "SELECT o FROM CustomerOrder o JOIN FETCH o.user LEFT JOIN FETCH o.payment " + SEARCH_FILTER,
+            countQuery = "SELECT COUNT(o) FROM CustomerOrder o " + SEARCH_FILTER)
+    Page<CustomerOrder> search(@Param("status") OrderStatus status,
+                               @Param("userId") Integer userId,
+                               @Param("includeUnpaid") boolean includeUnpaid,
+                               Pageable pageable);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("""

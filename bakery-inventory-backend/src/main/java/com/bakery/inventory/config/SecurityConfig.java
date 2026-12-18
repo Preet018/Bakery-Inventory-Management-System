@@ -272,6 +272,14 @@ public class SecurityConfig {
                                 "/api/addresses/**"
                         ).hasRole("CUSTOMER")
 
+                        // Dashboard counts: ADMIN + INVENTORY_MANAGER.
+                        .requestMatchers(
+                                "/api/dashboard/**"
+                        ).hasAnyRole(
+                                "ADMIN",
+                                "INVENTORY_MANAGER"
+                        )
+
                         // All administrative endpoints require ADMIN.
                         .requestMatchers("/api/admin/**")
                         .hasRole("ADMIN")

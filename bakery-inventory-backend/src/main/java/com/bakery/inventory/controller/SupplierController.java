@@ -6,6 +6,9 @@ import com.bakery.inventory.service.SupplierService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Positive;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
+import org.springframework.data.web.PagedModel;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
@@ -30,10 +33,13 @@ public class SupplierController {
     }
 
     @GetMapping
-    public ResponseEntity<List<SupplierResponse>> getAllSuppliers() {
-        return ResponseEntity.ok(
-                supplierService.getAllSuppliers()
-        );
+    public ResponseEntity<PagedModel<SupplierResponse>> searchSuppliers(
+            @RequestParam(required = false) Boolean active,
+            @RequestParam(required = false) String name,
+            @PageableDefault(sort = "name") Pageable pageable) {
+        return ResponseEntity.ok(new PagedModel<>(
+                supplierService.searchSuppliers(active, Paging.search(name), Paging.allowSortBy(pageable, "id", "name"))
+        ));
     }
 
     @GetMapping("/{id}")

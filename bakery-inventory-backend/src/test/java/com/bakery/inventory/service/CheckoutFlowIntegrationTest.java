@@ -2,6 +2,7 @@ package com.bakery.inventory.service;
 
 import com.bakery.inventory.TestFixtures;
 import com.bakery.inventory.dto.customerorder.CustomerOrderResponse;
+import com.bakery.inventory.dto.stocktransaction.StockTransactionFilter;
 import com.bakery.inventory.entity.*;
 import com.bakery.inventory.exception.InsufficientStockException;
 import com.bakery.inventory.exception.PaymentRefundRequiredException;
@@ -10,6 +11,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -40,7 +42,7 @@ class CheckoutFlowIntegrationTest {
     @Autowired private InventoryRepository inventoryRepository;
     @Autowired private CustomerOrderRepository customerOrderRepository;
     @Autowired private PaymentRepository paymentRepository;
-    @Autowired private StockTransactionRepository stockTransactionRepository;
+    @Autowired private StockTransactionService stockTransactionService;
     @Autowired private JdbcTemplate jdbcTemplate;
 
     private TestFixtures.Customer customer;
@@ -160,7 +162,10 @@ class CheckoutFlowIntegrationTest {
 
         assertEquals(3, stock(product));
         assertEquals(PaymentStatus.REFUNDED, paymentRepository.findByOrderId(paid.getId()).orElseThrow().getPaymentStatus());
-        assertTrue(stockTransactionRepository.findByOrderId(paid.getId()).stream()
-                .anyMatch(transaction -> transaction.getType() == StockTransactionType.CANCEL && transaction.getQuantity() == 2));
+        var restock = stockTransactionService.searchTransactions(
+                new StockTransactionFilter(null, null, paid.getId(), StockTransactionType.CANCEL, null, null),
+                PageRequest.of(0, 10));
+        assertEquals(1, restock.getTotalElements());
+        assertEquals(2, restock.getContent().getFirst().getQuantity());
     }
 }

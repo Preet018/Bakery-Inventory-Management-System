@@ -7,6 +7,8 @@ import com.bakery.inventory.exception.ResourceNotFoundException;
 import com.bakery.inventory.repository.UserAccountRepository;
 import org.springframework.transaction.annotation.Transactional;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -30,11 +32,8 @@ public class UserAccountServiceImpl implements UserAccountService {
         }
 
         @Override
-        public List<UserAccountResponse> getInventoryManagers() {
-                return userAccountRepository.findAllByRole_Name(INVENTORY_MANAGER_ROLE)
-                                .stream()
-                                .map(this::mapToResponse)
-                                .toList();
+        public Page<UserAccountResponse> getInventoryManagers(Pageable pageable) {
+                return userAccountRepository.findAllByRole_Name(INVENTORY_MANAGER_ROLE, pageable).map(this::mapToResponse);
         }
 
         @Override

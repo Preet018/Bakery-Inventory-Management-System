@@ -8,6 +8,9 @@ import com.bakery.inventory.service.ProductService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Positive;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
+import org.springframework.data.web.PagedModel;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -35,10 +38,14 @@ public class ProductController {
     }
 
     @GetMapping
-    public ResponseEntity<List<ProductResponse>> getAllProducts() {
-        return ResponseEntity.ok(
-                productService.getAllProducts()
-        );
+    public ResponseEntity<PagedModel<ProductResponse>> searchProducts(
+            @RequestParam(required = false) Integer categoryId,
+            @RequestParam(required = false) Boolean active,
+            @RequestParam(required = false) String name,
+            @PageableDefault(sort = "id") Pageable pageable) {
+        return ResponseEntity.ok(new PagedModel<>(
+                productService.searchProducts(categoryId, active, Paging.search(name), Paging.allowSortBy(pageable, "id", "name", "price"))
+        ));
     }
 
     @GetMapping("/{id}")
