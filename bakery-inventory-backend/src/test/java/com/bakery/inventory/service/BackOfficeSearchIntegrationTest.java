@@ -37,6 +37,7 @@ class BackOfficeSearchIntegrationTest {
     @Autowired private CustomerOrderService customerOrderService;
     @Autowired private InventoryService inventoryService;
     @Autowired private StockTransactionService stockTransactionService;
+    @Autowired private ProductService productService;
 
     @BeforeEach
     void setUp() {
@@ -102,6 +103,25 @@ class BackOfficeSearchIntegrationTest {
 
         assertEquals(1, stockTransactionService.searchTransactions(filter(product.getName().toUpperCase()), PAGE).getTotalElements());
         assertEquals(1, stockTransactionService.searchTransactions(filter("morning delivery " + product.getName()), PAGE).getTotalElements());
+    }
+
+    @Test
+    void productSearchMatchesNumberNameCategoryAndSupplierAndCanListGivenIds() {
+        Product product = fixtures.productWithStock(5);
+        Product other = fixtures.productWithStock(5);
+
+        assertEquals(List.of(product.getId()), productIds(productService.searchProducts(null, null, null, "#" + product.getId(), null, PAGE)));
+        assertEquals(List.of(product.getId()), productIds(productService.searchProducts(null, null, null, product.getName().toUpperCase(), null, PAGE)));
+        assertEquals(List.of(product.getId()), productIds(productService.searchProducts(null, null, null, product.getCategory().getName(), null, PAGE)));
+        assertEquals(List.of(product.getId()), productIds(productService.searchProducts(null, null, null, product.getSupplier().getName(), null, PAGE)));
+
+        // ids wins over the other filters: it is how the cart refreshes exactly its own items.
+        assertEquals(List.of(product.getId(), other.getId()),
+                productIds(productService.searchProducts(null, null, null, "no such text", List.of(other.getId(), product.getId()), PageRequest.of(0, 20, org.springframework.data.domain.Sort.by("id")))));
+    }
+
+    private static List<Integer> productIds(org.springframework.data.domain.Page<com.bakery.inventory.dto.product.ProductResponse> page) {
+        return page.getContent().stream().map(com.bakery.inventory.dto.product.ProductResponse::getId).toList();
     }
 
     private static StockTransactionFilter filter(String text) {

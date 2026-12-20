@@ -111,7 +111,9 @@ class QueryCountIntegrationTest {
         placeOrders(customer, first, fixtures.productWithStock(5), 2);
 
         // products + count + images + inventory rows + stock holds
-        assertEquals(5, statementsFor(() -> productService.searchProducts(null, null, null, ONE)));
+        assertEquals(5, statementsFor(() -> productService.searchProducts(null, null, null, null, null, ONE)));
+        assertEquals(5, statementsFor(() -> productService.searchProducts(null, true, null, "it-product", null, ONE)));
+        assertEquals(5, statementsFor(() -> productService.searchProducts(null, null, null, null, List.of(first.getId(), first.getId() + 1), ONE)));
 
         // inventory rows + count + stock holds
         assertEquals(3, statementsFor(() -> inventoryService.getAllInventory(ONE)));
@@ -138,7 +140,7 @@ class QueryCountIntegrationTest {
         Product soldOut = fixtures.productWithStock(0);
         placeOrders(customer, product, fixtures.productWithStock(5), 2);
 
-        var byName = productService.searchProducts(null, true, product.getName().toUpperCase(), PageRequest.of(0, 20));
+        var byName = productService.searchProducts(null, true, product.getName().toUpperCase(), null, null, PageRequest.of(0, 20));
         assertEquals(1, byName.getTotalElements());
         assertEquals(product.getId(), byName.getContent().getFirst().getId());
 

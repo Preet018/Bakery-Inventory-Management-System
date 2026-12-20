@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { productService } from '../services/productService';
 
 /**
@@ -22,6 +22,12 @@ export const CartProvider = ({ children }) => {
 
   const [cartNotice, setCartNotice] = useState(null);
 
+  // The latest cart, so validateCart can ask the server about exactly these products.
+  const cartItemsRef = useRef(cartItems);
+  useEffect(() => {
+    cartItemsRef.current = cartItems;
+  }, [cartItems]);
+
   // Sync cart state with localStorage
   useEffect(() => {
     try {
@@ -34,7 +40,11 @@ export const CartProvider = ({ children }) => {
   // CHANGE: CartContext owns validateCart() — refreshes cart against latest server product data (Issue #07)
   const validateCart = useCallback(async () => {
     try {
-      const products = await productService.getAllProducts();
+      // Only the products in the cart are fetched, not the whole catalog.
+      const cartIds = (cartItemsRef.current || []).map((item) => item.id);
+      if (cartIds.length === 0) return;
+
+      const products = await productService.getProductsByIds(cartIds);
       if (!products || !Array.isArray(products)) return;
 
       const productMap = new Map();

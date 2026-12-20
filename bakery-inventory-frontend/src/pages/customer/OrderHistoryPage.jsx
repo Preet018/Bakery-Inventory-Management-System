@@ -2,7 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { orderService } from '../../services/orderService';
-import { productService } from '../../services/productService';
+import Pagination from '../../components/common/Pagination';
+import { pageContent, pageMeta } from '../../utils/paging';
 import { getErrorMessage } from '../../utils/apiError';
 import {
   Package,
@@ -38,8 +39,10 @@ export const OrderHistoryPage = () => {
   const { user, isAdmin } = useAuth();
   const location = useLocation();
   const [orders, setOrders] = useState([]);
-  const [productsMap, setProductsMap] = useState({});
   const [loading, setLoading] = useState(true);
+  // CHANGE: Orders arrive one page at a time from the backend, newest first
+  const [page, setPage] = useState(0);
+  const [pageInfo, setPageInfo] = useState({ totalPages: 0, totalElements: 0 });
 
   // Cancellation modal & action states
   const [confirmCancelOrder, setConfirmCancelOrder] = useState(null);
@@ -69,40 +72,35 @@ export const OrderHistoryPage = () => {
     }
   }, [successMsg]);
 
-  const fetchOrdersAndProducts = async () => {
+  // Customers get their own orders; an admin opening this page sees every order. Item names come with the order.
+  const fetchOrders = async (pageToLoad) => {
     try {
       setLoading(true);
-      const [ordersData, productsData] = await Promise.all([
-        isAdmin
-          ? orderService.getAllOrders().catch(() => [])
-          : user?.userId
-          ? orderService.getOrdersByUserId(user.userId).catch(() => [])
-          : Promise.resolve([]),
-        productService.getAllProducts().catch(() => []),
-      ]);
+      const ordersData = isAdmin
+        ? await orderService.searchOrders({ page: pageToLoad, size: 10 })
+        : await orderService.getMyOrders({ page: pageToLoad, size: 10 });
 
-      // Map products for fast name resolution
-      const pMap = {};
-      (productsData || []).forEach((prod) => {
-        pMap[prod.id] = prod;
-      });
-      setProductsMap(pMap);
-
-      // Sort most recent first
-      const sorted = (ordersData || []).sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
-      setOrders(sorted);
+      setOrders(pageContent(ordersData));
+      setPageInfo(pageMeta(ordersData));
     } catch (err) {
-      console.error('Failed to load orders or products:', err);
+      console.error('Failed to load orders:', err);
+      setOrders([]);
+      setPageInfo({ totalPages: 0, totalElements: 0 });
     } finally {
       setLoading(false);
     }
   };
 
+  const goToPage = (nextPage) => {
+    setPage(nextPage);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   useEffect(() => {
     if (user) {
-      fetchOrdersAndProducts();
+      fetchOrders(page);
     }
-  }, [user, isAdmin]);
+  }, [user, isAdmin, page]);
 
   const handleExecuteCancel = async () => {
     if (!confirmCancelOrder) return;
@@ -237,7 +235,7 @@ export const OrderHistoryPage = () => {
       {!loading && orders.length > 0 && (
         <div className="table-header-strip mb-4" style={{ borderRadius: 'var(--radius-sm, 8px)', border: '1px solid var(--color-border, #E5E7EB)' }}>
           <span className="table-count-label">
-            Showing&nbsp;<strong>{orders.length}</strong>&nbsp;of&nbsp;<strong>{orders.length}</strong>&nbsp;orders
+            Showing&nbsp;<strong>{orders.length}</strong>&nbsp;of&nbsp;<strong>{pageInfo.totalElements}</strong>&nbsp;orders
           </span>
         </div>
       )}
@@ -307,8 +305,7 @@ export const OrderHistoryPage = () => {
                   <div className="order-items-chips-wrap">
                     {order.items && order.items.length > 0 ? (
                       order.items.map((item, idx) => {
-                        const product = productsMap[item.productId];
-                        const productName = product?.name || item.productName || `Product #${item.productId}`;
+                        const productName = item.productName || `Product #${item.productId}`;
 
                         return (
                           <span key={idx} className="order-item-badge">
@@ -410,6 +407,10 @@ export const OrderHistoryPage = () => {
             );
           })}
         </div>
+      )}
+
+      {!loading && orders.length > 0 && (
+        <Pagination page={page} totalPages={pageInfo.totalPages} onPageChange={goToPage} />
       )}
 
       {/* Safety Confirmation Dialog for Customer Cancellation */}

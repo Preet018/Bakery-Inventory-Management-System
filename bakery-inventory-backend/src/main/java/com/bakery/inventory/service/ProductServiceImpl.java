@@ -22,6 +22,7 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -112,8 +113,11 @@ public class ProductServiceImpl implements ProductService {
 
     @Override
     @Transactional(readOnly = true)
-    public Page<ProductResponse> searchProducts(Integer categoryId, Boolean active, String name, Pageable pageable) {
-        Page<Product> page = productRepository.search(categoryId, active, name, pageable);
+    public Page<ProductResponse> searchProducts(Integer categoryId, Boolean active, String name, String text,
+                                                Collection<Integer> ids, Pageable pageable) {
+        Page<Product> page = ids != null && !ids.isEmpty()
+                ? productRepository.findByIdIn(ids, pageable)
+                : productRepository.search(categoryId, active, name, SearchText.text(text), SearchText.id(text), pageable);
 
         return new PageImpl<>(mapToResponses(page.getContent()), pageable, page.getTotalElements());
     }

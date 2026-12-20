@@ -1,93 +1,41 @@
-import React, { useEffect, useState, useCallback } from 'react';
-import { productService } from '../../services/productService';
-import { categoryService } from '../../services/categoryService';
+import React from 'react';
 import { ProductCard } from '../../components/products/ProductCard';
 import { CustomSelect } from '../../components/common/CustomSelect';
+import Pagination from '../../components/common/Pagination';
+import { useProductCatalog } from '../../hooks/useProductCatalog';
 import { Search, RefreshCw, Filter, AlertCircle, ShoppingBag } from 'lucide-react';
 
 /**
  * ProductsPage (Bakery Catalog)
  *
  * Full customer-facing bakery catalog page.
- * Loads real products and categories from backend REST APIs.
- * Supports:
- *   - Live search by product name & description
+ * Loads one page of active products at a time from the backend, which also applies:
+ *   - Search by product number, name or description
  *   - Category filtering
  *   - Loading, loaded, empty, and API error/retry states
- *   - Filters for active/available products only
  */
 export const ProductsPage = () => {
-  const [products, setProducts] = useState([]);
-  const [categories, setCategories] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState('ALL');
+  const {
+    products,
+    categories,
+    page,
+    totalPages,
+    setPage,
+    searchQuery,
+    setSearchQuery,
+    selectedCategory,
+    setSelectedCategory,
+    loading,
+    fetching,
+    error,
+    reload: loadCatalog,
+    catalogEmpty,
+  } = useProductCatalog({ searchParam: 'q', pageSize: 12 });
 
-  // Encapsulated fetch function with error handling & retry capability
-  const loadCatalog = useCallback(async () => {
-    try {
-      setLoading(true);
-      setError(null);
-
-      // Fetch products and categories concurrently
-      const [prodList, catList] = await Promise.all([
-        productService.getAllProducts(),
-        categoryService.getAllCategories(),
-      ]);
-
-      const categoriesData = catList || [];
-      const categoryMap = {};
-      categoriesData.forEach((c) => {
-        categoryMap[c.id] = c.name;
-      });
-
-      // Filter out inactive products and enrich each product with its categoryName
-      const activeProducts = (prodList || [])
-        .filter((p) => p.isActive !== false)
-        .map((p) => ({
-          ...p,
-          categoryName: categoryMap[p.categoryId] || 'Artisan BaeCurry',
-        }));
-
-      setProducts(activeProducts);
-      setCategories(categoriesData);
-    } catch (err) {
-      console.error('Error fetching catalog:', err);
-      setError(
-        err.response?.data?.message ||
-        err.response?.data ||
-        'Unable to load the bakery catalog. Please check your connection and try again.'
-      );
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    loadCatalog();
-  }, [loadCatalog]);
-
-  // Filter products by selected category and search term
-  const filteredProducts = products.filter((p) => {
-    const matchesCategory =
-      selectedCategory === 'ALL' || String(p.categoryId) === String(selectedCategory);
-    if (!matchesCategory) return false;
-
-    if (searchQuery.trim()) {
-      const q = searchQuery.trim().toLowerCase();
-      const rawId = q.replace(/^#\s*/, '');
-      const idMatch =
-        String(p.id || '') === rawId ||
-        `#${p.id}`.toLowerCase().includes(q) ||
-        (rawId && String(p.id || '').includes(rawId));
-      const nameMatch = (p.name || '').toLowerCase().includes(q);
-      const descMatch = (p.description || '').toLowerCase().includes(q);
-      return idMatch || nameMatch || descMatch;
-    }
-
-    return true;
-  });
+  const goToPage = (nextPage) => {
+    setPage(nextPage);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
 
   return (
     <div className="products-page page-container">
@@ -150,7 +98,7 @@ export const ProductsPage = () => {
       )}
 
       {/* 3. Empty Catalog from Backend */}
-      {!loading && !error && products.length === 0 && (
+      {!loading && !error && catalogEmpty && (
         <div className="empty-state card">
           <ShoppingBag size={48} />
           <h3>No Bakery Items Available</h3>
@@ -162,7 +110,7 @@ export const ProductsPage = () => {
       )}
 
       {/* 4. Empty Filter Results */}
-      {!loading && !error && products.length > 0 && filteredProducts.length === 0 && (
+      {!loading && !error && !catalogEmpty && products.length === 0 && (
         <div className="empty-state card">
           <h3>No matching bakery items found</h3>
           <p>Try searching for a different item or clear your search filters.</p>
@@ -179,12 +127,15 @@ export const ProductsPage = () => {
       )}
 
       {/* 5. Products Loaded Grid */}
-      {!loading && !error && filteredProducts.length > 0 && (
-        <div className="product-grid">
-          {filteredProducts.map((product) => (
-            <ProductCard key={product.id} product={product} />
-          ))}
-        </div>
+      {!loading && !error && products.length > 0 && (
+        <>
+          <div className="product-grid">
+            {products.map((product) => (
+              <ProductCard key={product.id} product={product} />
+            ))}
+          </div>
+          <Pagination page={page} totalPages={totalPages} onPageChange={goToPage} disabled={fetching} />
+        </>
       )}
     </div>
   );

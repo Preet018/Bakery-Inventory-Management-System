@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, useLocation, Link } from 'react-router-dom';
 import { orderService } from '../../services/orderService';
-import { productService } from '../../services/productService';
 import { getErrorMessage } from '../../utils/apiError';
 import artisanBakeryLogoImg from '../../assets/artisan-baecurry.png';
 import {
@@ -88,7 +87,6 @@ export const OrderDetailPage = () => {
   const location = useLocation();
 
   const [order, setOrder] = useState(null);
-  const [productsMap, setProductsMap] = useState({});
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [pageError, setPageError] = useState(null);
@@ -121,16 +119,8 @@ export const OrderDetailPage = () => {
       }
       setPageError(null);
 
-      const [orderData, productsData] = await Promise.all([
-        orderService.getOrderById(id),
-        productService.getAllProducts().catch(() => []),
-      ]);
-
-      const pMap = {};
-      (productsData || []).forEach((p) => {
-        pMap[p.id] = p;
-      });
-      setProductsMap(pMap);
+      // Item names come with the order, so the product catalog is not needed here.
+      const orderData = await orderService.getOrderById(id);
       setOrder(orderData);
     } catch (err) {
       setPageError(getErrorMessage(err, 'Failed to load order details.'));
@@ -407,25 +397,18 @@ export const OrderDetailPage = () => {
                 </thead>
                 <tbody>
                   {(order.items || []).map((item, idx) => {
-                    const product = productsMap[item.productId];
-                    const name = product?.name || item.productName || `Product #${item.productId}`;
-                    const categoryName = product?.category?.name || product?.categoryName || null;
+                    const name = item.productName || `Product #${item.productId}`;
                     const subtotal = Number(item.subtotal || item.unitPrice * item.quantity || 0);
 
                     return (
                       <tr key={item.id || idx}>
                         <td>
                           <div className="invoice-item-cell">
-                            {product?.imageUrl ? (
-                              <img src={product.imageUrl} alt={name} className="invoice-item-thumb" />
-                            ) : (
-                              <div className="invoice-item-thumb-placeholder">
-                                <Cake size={20} />
-                              </div>
-                            )}
+                            <div className="invoice-item-thumb-placeholder">
+                              <Cake size={20} />
+                            </div>
                             <div>
                               <span className="invoice-item-name">{name}</span>
-                              {categoryName && <span className="invoice-item-cat">{categoryName}</span>}
                             </div>
                           </div>
                         </td>

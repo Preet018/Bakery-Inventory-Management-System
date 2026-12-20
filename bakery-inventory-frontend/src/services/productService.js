@@ -1,4 +1,5 @@
 import axiosInstance, { API_BASE_URL } from '../api/axiosInstance';
+import { listParams, pageContent } from '../utils/paging';
 
 /**
  * NEW FILE: ProductService
@@ -10,6 +11,23 @@ export const productService = {
   getAllProducts: async () => {
     const response = await axiosInstance.get('/api/products');
     return response.data;
+  },
+
+  // One page of products. Filters: name (name only), q (#id, name, description, category, supplier),
+  // categoryId, active. Returns the paged response { content, page }.
+  searchProducts: async (options = {}) => {
+    const response = await axiosInstance.get('/api/products', { params: listParams(options) });
+    return response.data;
+  },
+
+  // Just the given products (e.g. the cart's), as an array.
+  getProductsByIds: async (ids = []) => {
+    const unique = [...new Set(ids)].filter(Boolean).slice(0, 100);
+    if (unique.length === 0) return [];
+    const response = await axiosInstance.get('/api/products', {
+      params: { ids: unique.join(','), size: unique.length },
+    });
+    return pageContent(response.data);
   },
 
   // Get product by ID

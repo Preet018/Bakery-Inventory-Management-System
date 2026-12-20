@@ -8,6 +8,7 @@ import com.bakery.inventory.dto.productimage.ProductImageResponse;
 import com.bakery.inventory.service.ProductService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
@@ -39,14 +40,21 @@ public class ProductController {
                 .body(response);
     }
 
+    /**
+     * All filters optional: {@code name} matches the name only; {@code q} matches the product number, name,
+     * description, category or supplier; {@code ids} (e.g. ?ids=1,4,7, at most 100) returns just those products.
+     */
     @GetMapping
     public ResponseEntity<PagedModel<ProductResponse>> searchProducts(
             @RequestParam(required = false) Integer categoryId,
             @RequestParam(required = false) Boolean active,
             @RequestParam(required = false) String name,
+            @RequestParam(required = false) String q,
+            @RequestParam(required = false) @Size(max = 100, message = "At most 100 product ids") List<Integer> ids,
             @PageableDefault(sort = "id") Pageable pageable) {
         return ResponseEntity.ok(new PagedModel<>(
-                productService.searchProducts(categoryId, active, Paging.search(name), Paging.allowSortBy(pageable, "id", "name", "price"))
+                productService.searchProducts(categoryId, active, Paging.search(name), q, ids,
+                        Paging.allowSortBy(pageable, "id", "name", "price"))
         ));
     }
 

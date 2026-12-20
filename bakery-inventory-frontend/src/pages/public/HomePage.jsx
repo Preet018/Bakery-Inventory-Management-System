@@ -1,8 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import { productService } from '../../services/productService';
-import { categoryService } from '../../services/categoryService';
+import Pagination from '../../components/common/Pagination';
+import { useProductCatalog } from '../../hooks/useProductCatalog';
 import { ProductCard } from '../../components/products/ProductCard';
 import { Cake, Sparkles, ArrowRight, ShieldCheck, Truck, RefreshCw, Search, X } from 'lucide-react';
 
@@ -17,45 +17,21 @@ import { Cake, Sparkles, ArrowRight, ShieldCheck, Truck, RefreshCw, Search, X } 
  */
 export const HomePage = () => {
   const { isAuthenticated } = useAuth();
-  const [products, setProducts] = useState([]);
-  const [categories, setCategories] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [selectedCategory, setSelectedCategory] = useState('ALL');
-  const [searchQuery, setSearchQuery] = useState('');
-
-  useEffect(() => {
-    const fetchData = async () => {
-      try {
-        setLoading(true);
-        const [prodRes, catRes] = await Promise.all([
-          productService.getAllProducts(),
-          categoryService.getAllCategories(),
-        ]);
-
-        const catList = catRes || [];
-        const categoryMap = {};
-        catList.forEach((c) => {
-          categoryMap[c.id] = c.name;
-        });
-
-        // CHANGE: Filter out inactive products and enrich with categoryName
-        const activeProducts = (prodRes || [])
-          .filter((p) => p.isActive !== false)
-          .map((p) => ({
-            ...p,
-            categoryName: categoryMap[p.categoryId] || 'Artisan BaeCurry',
-          }));
-
-        setProducts(activeProducts);
-        setCategories(catList);
-      } catch (err) {
-        console.error('Failed to load homepage data:', err);
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchData();
-  }, []);
+  // CHANGE: Active products are paged and filtered (category, name search) by the backend
+  const {
+    products,
+    categories,
+    page,
+    totalPages,
+    setPage,
+    searchQuery,
+    setSearchQuery,
+    selectedCategory,
+    setSelectedCategory,
+    loading,
+    fetching,
+    catalogEmpty,
+  } = useProductCatalog({ searchParam: 'name', pageSize: 12 });
 
   // Helper to smoothly scroll to #bakery-selection with exact frame alignment
   const scrollToBakerySelection = () => {
@@ -89,23 +65,10 @@ export const HomePage = () => {
     scrollToBakerySelection();
   };
 
-  const filteredProducts = products.filter((product) => {
-    // 1. Category Filter
-    if (selectedCategory !== 'ALL' && String(product.categoryId) !== String(selectedCategory)) {
-      return false;
-    }
-
-    // 2. Search ONLY by product name
-    if (searchQuery.trim()) {
-      const q = searchQuery.trim().toLowerCase();
-      const nameMatch = (product.name || '').toLowerCase().includes(q);
-      if (!nameMatch) {
-        return false;
-      }
-    }
-
-    return true;
-  });
+  const goToPage = (nextPage) => {
+    setPage(nextPage);
+    scrollToBakerySelection();
+  };
 
   return (
     <div className="home-page">
@@ -239,7 +202,7 @@ export const HomePage = () => {
             <RefreshCw className="spinner" size={32} />
             <p>Loading fresh bakery items...</p>
           </div>
-        ) : products.length === 0 ? (
+        ) : catalogEmpty ? (
           // CHANGE: Standardized empty dataset state when no products exist
           <div className="empty-state card text-center py-8" style={{ maxWidth: '500px', margin: '2rem auto' }}>
             <div className="empty-icon-circle mb-3" style={{ margin: '0 auto' }}>
@@ -250,7 +213,7 @@ export const HomePage = () => {
               We are currently restocking our fresh bakery kitchen. Please check back shortly!
             </p>
           </div>
-        ) : filteredProducts.length === 0 ? (
+        ) : products.length === 0 ? (
           // CHANGE: Standardized filtered empty state with reset controls
           <div className="empty-state card text-center py-8" style={{ maxWidth: '500px', margin: '2rem auto' }}>
             <div className="empty-icon-circle mb-3" style={{ margin: '0 auto' }}>
@@ -278,11 +241,14 @@ export const HomePage = () => {
             </div>
           </div>
         ) : (
-          <div className="product-grid">
-            {filteredProducts.map((product) => (
-              <ProductCard key={product.id} product={product} />
-            ))}
-          </div>
+          <>
+            <div className="product-grid">
+              {products.map((product) => (
+                <ProductCard key={product.id} product={product} />
+              ))}
+            </div>
+            <Pagination page={page} totalPages={totalPages} onPageChange={goToPage} disabled={fetching} />
+          </>
         )}
       </section>
     </div>

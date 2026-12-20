@@ -10,12 +10,18 @@ import com.bakery.inventory.dto.productimage.ProductImageResponse;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.util.Collection;
 import java.util.List;
 
 public interface ProductService {
     ProductResponse createProduct(ProductCreateRequest request, List<MultipartFile> images) throws IOException;
 
-    Page<ProductResponse> searchProducts(Integer categoryId, Boolean active, String name, Pageable pageable);
+    /**
+     * Null filters mean any. {@code name} matches the product name only; {@code text} matches the product
+     * number, name, description, category or supplier. A non-empty {@code ids} returns just those products.
+     */
+    Page<ProductResponse> searchProducts(Integer categoryId, Boolean active, String name, String text,
+                                         Collection<Integer> ids, Pageable pageable);
 
     ProductResponse getProductById(Integer id);
 
