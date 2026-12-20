@@ -1,7 +1,9 @@
-import React, { useEffect, useState, useMemo } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import { supplierService } from '../../services/supplierService';
 import { GoogleMapLocationPicker } from '../../components/address/GoogleMapLocationPicker';
 import { BackOfficeHeaderBadge } from '../../components/common/BackOfficeHeaderBadge';
+import Pagination from '../../components/common/Pagination';
+import { pageContent, pageMeta } from '../../utils/paging';
 import { getErrorMessage, getFieldErrors } from '../../utils/apiError';
 import {
   Truck,
@@ -112,12 +114,43 @@ const parseExistingAddress = (rawAddress) => {
   };
 };
 
+// Backend "active" filter for each status tab; ALL sends none.
+const STATUS_FILTER_ACTIVE = { ALL: undefined, ACTIVE: true, INACTIVE: false };
+
 export const SupplierManagementPage = () => {
   const [suppliers, setSuppliers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
-  const [statusFilter, setStatusFilter] = useState('ALL'); // ALL | ACTIVE | INACTIVE
+  const [appliedSearch, setAppliedSearch] = useState('');
+  const [statusFilter, setStatusFilterState] = useState('ALL'); // ALL | ACTIVE | INACTIVE
+
+  // CHANGE: Suppliers arrive one page at a time; the backend applies the search and status filter.
+  const [page, setPage] = useState(0);
+  const [pageInfo, setPageInfo] = useState({ totalPages: 0, totalElements: 0 });
+  const [counts, setCounts] = useState({ total: 0, active: 0 });
+  const latestRequest = useRef(0);
+  const hasLoaded = useRef(false);
+
+  // Changing the status filter starts again from the first page.
+  const setStatusFilter = (value) => {
+    setStatusFilterState(value);
+    setPage(0);
+  };
+
+  // Apply the typed search after a short pause, starting again from the first page.
+  const appliedSearchRef = useRef('');
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const text = searchTerm.trim();
+      if (text !== appliedSearchRef.current) {
+        appliedSearchRef.current = text;
+        setAppliedSearch(text);
+        setPage(0);
+      }
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [searchTerm]);
 
   // Modal State
   const [modalOpen, setModalOpen] = useState(false);
@@ -150,56 +183,57 @@ export const SupplierManagementPage = () => {
   const [successBanner, setSuccessBanner] = useState(null);
   const [lastUpdated, setLastUpdated] = useState(null);
 
+  // Fetch the current page of suppliers and the active / total counts for the KPI cards
   const fetchSuppliers = async (isManualRefresh = false) => {
+    const requestId = ++latestRequest.current;
     try {
       if (isManualRefresh) {
         setRefreshing(true);
-      } else {
+      } else if (!hasLoaded.current) {
         setLoading(true);
       }
       setPageError(null);
-      const data = await supplierService.getAllSuppliers();
-      setSuppliers(Array.isArray(data) ? data : []);
+      const [data, allData, activeData] = await Promise.all([
+        supplierService.searchSuppliers({
+          page,
+          size: 20,
+          sort: 'id',
+          q: appliedSearch,
+          active: STATUS_FILTER_ACTIVE[statusFilter],
+        }),
+        supplierService.searchSuppliers({ page: 0, size: 1 }),
+        supplierService.searchSuppliers({ page: 0, size: 1, active: true }),
+      ]);
+      if (requestId !== latestRequest.current) return;
+
+      setSuppliers(pageContent(data));
+      setPageInfo(pageMeta(data));
+      setCounts({ total: pageMeta(allData).totalElements, active: pageMeta(activeData).totalElements });
+      hasLoaded.current = true;
       setLastUpdated(new Date());
     } catch (err) {
+      if (requestId !== latestRequest.current) return;
       console.error('Failed to load suppliers:', err);
       setPageError(getErrorMessage(err, 'Unable to load supplier records from the server.'));
     } finally {
-      setLoading(false);
-      setRefreshing(false);
+      if (requestId === latestRequest.current) {
+        setLoading(false);
+        setRefreshing(false);
+      }
     }
   };
 
   useEffect(() => {
     fetchSuppliers();
-  }, []);
+  }, [page, appliedSearch, statusFilter]);
 
-  // Summary Metrics
-  const totalCount = suppliers.length;
-  const activeCount = suppliers.filter((s) => s.isActive !== false).length;
-  const inactiveCount = suppliers.filter((s) => s.isActive === false).length;
+  // Summary Metrics (all suppliers, counted by the backend)
+  const totalCount = counts.total;
+  const activeCount = counts.active;
+  const inactiveCount = Math.max(0, counts.total - counts.active);
 
-  // Filtered Suppliers list
-  const filteredSuppliers = useMemo(() => {
-    return suppliers.filter((sup) => {
-      // Status Filter
-      const isActive = sup.isActive !== false;
-      if (statusFilter === 'ACTIVE' && !isActive) return false;
-      if (statusFilter === 'INACTIVE' && isActive) return false;
-
-      // Search Query Match (name, email, phone, address)
-      if (searchTerm.trim()) {
-        const q = searchTerm.toLowerCase();
-        const nameMatch = sup.name?.toLowerCase().includes(q);
-        const emailMatch = sup.email?.toLowerCase().includes(q);
-        const phoneMatch = sup.phone?.toLowerCase().includes(q);
-        const addrMatch = sup.address?.toLowerCase().includes(q);
-        return nameMatch || emailMatch || phoneMatch || addrMatch;
-      }
-
-      return true;
-    });
-  }, [suppliers, statusFilter, searchTerm]);
+  // The current page, already searched and filtered by the backend
+  const filteredSuppliers = suppliers;
 
   const hasActiveFilters = Boolean(searchTerm.trim()) || statusFilter !== 'ALL';
 
@@ -574,7 +608,7 @@ export const SupplierManagementPage = () => {
           <RefreshCw className="spinner" size={36} />
           <p>Loading supplier directory...</p>
         </div>
-      ) : suppliers.length === 0 ? (
+      ) : totalCount === 0 ? (
         <div className="empty-state card">
           <Truck size={48} className="text-muted" />
           <h3>No Suppliers Found</h3>
@@ -593,10 +627,11 @@ export const SupplierManagementPage = () => {
           </button>
         </div>
       ) : (
+        <>
         <div className="table-responsive card inventory-table-card">
           <div className="table-header-strip">
             <span className="table-count-label">
-              Showing&nbsp;<strong>{filteredSuppliers.length}</strong>&nbsp;of&nbsp;<strong>{suppliers.length}</strong>&nbsp;registered suppliers
+              Showing&nbsp;<strong>{filteredSuppliers.length}</strong>&nbsp;of&nbsp;<strong>{pageInfo.totalElements}</strong>&nbsp;registered suppliers
             </span>
           </div>
 
@@ -746,6 +781,8 @@ export const SupplierManagementPage = () => {
             </tbody>
           </table>
         </div>
+        <Pagination page={page} totalPages={pageInfo.totalPages} onPageChange={setPage} />
+        </>
       )}
 
       {/* ===================================================

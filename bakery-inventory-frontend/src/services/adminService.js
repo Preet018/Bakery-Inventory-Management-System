@@ -1,4 +1,5 @@
 import axiosInstance from '../api/axiosInstance';
+import { listParams, pageContent } from '../utils/paging';
 
 /**
  * AdminService
@@ -6,9 +7,13 @@ import axiosInstance from '../api/axiosInstance';
  */
 
 export const adminService = {
+  // Inventory managers as an array: one request for up to 100, which covers a bakery's staff,
+  // so the Users page keeps filtering them in the browser.
   getInventoryManagers: async () => {
-    const response = await axiosInstance.get('/api/admin/inventory-managers');
-    return response.data;
+    const response = await axiosInstance.get('/api/admin/inventory-managers', {
+      params: listParams({ page: 0, size: 100, sort: 'id' }),
+    });
+    return pageContent(response.data);
   },
 
   registerInventoryManager: async (managerData) => {

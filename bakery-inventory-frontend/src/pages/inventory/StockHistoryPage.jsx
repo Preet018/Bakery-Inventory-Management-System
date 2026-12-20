@@ -1,6 +1,7 @@
-import React, { useEffect, useState, useMemo } from 'react';
+import React, { useEffect, useState, useMemo, useRef } from 'react';
 import { stockTransactionService } from '../../services/stockTransactionService';
-import { productService } from '../../services/productService';
+import Pagination from '../../components/common/Pagination';
+import { pageContent, pageMeta } from '../../utils/paging';
 import { BackOfficeHeaderBadge } from '../../components/common/BackOfficeHeaderBadge';
 import { CustomSelect } from '../../components/common/CustomSelect';
 import {
@@ -85,69 +86,92 @@ const TRANSACTION_TYPE_META = {
  * - Client-side search and filtering by Product and Transaction Type with Reset Filters.
  * - Back-office visual language consistent with Inventory Manager Dashboard.
  */
+// Backend sort for each "Order By" choice: newest first, product A–Z (newest first within a product), or ID.
+const SORT_ORDERS = {
+  DATE: ['createdAt,desc', 'id,desc'],
+  PRODUCT: ['productName,asc', 'createdAt,desc'],
+  ID: ['id,asc'],
+};
+
 export const StockHistoryPage = () => {
   const [rawTransactions, setRawTransactions] = useState([]);
-  const [productsMap, setProductsMap] = useState({});
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [lastUpdated, setLastUpdated] = useState(null);
 
+  // CHANGE: Transactions arrive one page at a time; the backend applies the search, type and sort.
+  const [page, setPage] = useState(0);
+  const [pageInfo, setPageInfo] = useState({ totalPages: 0, totalElements: 0 });
+
   // Filters & Sorting
   const [searchQuery, setSearchQuery] = useState('');
-  const [typeFilter, setTypeFilter] = useState('ALL');
-  const [orderBy, setOrderBy] = useState('DATE'); // 'DATE' | 'PRODUCT' | 'ID'
+  const [appliedSearch, setAppliedSearch] = useState('');
+  const [typeFilter, setTypeFilterState] = useState('ALL');
+  const [orderBy, setOrderByState] = useState('DATE'); // 'DATE' | 'PRODUCT' | 'ID'
 
+  const latestRequest = useRef(0);
+  const hasLoaded = useRef(false);
+
+  // Changing a filter or the order starts again from the first page.
+  const setTypeFilter = (value) => {
+    setTypeFilterState(value);
+    setPage(0);
+  };
+  const setOrderBy = (value) => {
+    setOrderByState(value);
+    setPage(0);
+  };
+
+  // Apply the typed search after a short pause, starting again from the first page.
+  const appliedSearchRef = useRef('');
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const text = searchQuery.trim();
+      if (text !== appliedSearchRef.current) {
+        appliedSearchRef.current = text;
+        setAppliedSearch(text);
+        setPage(0);
+      }
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
+
+  // Each transaction carries its product name, so the product catalog is not needed.
   const fetchTransactionsAndProducts = async (isManualRefresh = false) => {
+    const requestId = ++latestRequest.current;
     try {
       if (isManualRefresh) {
         setRefreshing(true);
-      } else {
+      } else if (!hasLoaded.current) {
         setLoading(true);
       }
 
-      const [txData, prodData] = await Promise.all([
-        stockTransactionService.getAllTransactions(),
-        productService.getAllProducts().catch((err) => {
-          console.warn('Failed to load product catalog for history enrichment:', err);
-          return [];
-        }),
-      ]);
+      const txData = await stockTransactionService.searchTransactions({
+        page,
+        size: 50,
+        q: appliedSearch,
+        type: typeFilter,
+        sort: SORT_ORDERS[orderBy],
+      });
+      if (requestId !== latestRequest.current) return;
 
-      const map = {};
-      if (Array.isArray(prodData)) {
-        prodData.forEach((p) => {
-          if (p && p.id) {
-            map[p.id] = p;
-          }
-        });
-      }
-      setProductsMap(map);
-
-      // Sort newest transactions first (descending by createdAt, fallback to descending id)
-      const sortedTransactions = Array.isArray(txData)
-        ? [...txData].sort((a, b) => {
-            const timeA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
-            const timeB = b.createdAt ? new Date(b.createdAt).getTime() : 0;
-            if (timeB !== timeA) {
-              return timeB - timeA;
-            }
-            return (b.id || 0) - (a.id || 0);
-          })
-        : [];
-
-      setRawTransactions(sortedTransactions);
+      setRawTransactions(pageContent(txData));
+      setPageInfo(pageMeta(txData));
+      hasLoaded.current = true;
       setLastUpdated(new Date());
     } catch (err) {
       console.error('Failed to load transaction history:', err);
     } finally {
-      setLoading(false);
-      setRefreshing(false);
+      if (requestId === latestRequest.current) {
+        setLoading(false);
+        setRefreshing(false);
+      }
     }
   };
 
   useEffect(() => {
     fetchTransactionsAndProducts();
-  }, []);
+  }, [page, appliedSearch, typeFilter, orderBy]);
 
   // Enriched transactions with resolved product names and normalized quantities
   const enrichedTransactions = useMemo(() => {
@@ -187,9 +211,7 @@ export const StockHistoryPage = () => {
       }
 
       const prodId = tx.productId || tx.inventoryId;
-      const prod = productsMap[prodId];
-      const productName =
-        prod?.name || (tx.productName ? tx.productName : `Product #${prodId || tx.id}`);
+      const productName = tx.productName ? tx.productName : `Product #${prodId || tx.id}`;
 
       return {
         ...tx,
@@ -203,58 +225,13 @@ export const StockHistoryPage = () => {
         formattedQuantity: quantityText,
       };
     });
-  }, [rawTransactions, productsMap]);
+  }, [rawTransactions]);
 
-  // Filtered and sorted transactions based on search query, type filter, and order by
-  const filteredTransactions = useMemo(() => {
-    const result = enrichedTransactions.filter((tx) => {
-      // Type Filter
-      if (typeFilter !== 'ALL' && tx.resolvedTypeKey !== typeFilter) {
-        return false;
-      }
+  // The current page, already searched, filtered and sorted by the backend
+  const filteredTransactions = enrichedTransactions;
 
-      // Search Query Filter (Matches Product name, remarks/reason, or Tx ID)
-      if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase().trim();
-        const rawId = q.replace(/^#\s*/, '');
-        const idMatch =
-          String(tx.id || '') === rawId ||
-          `#${tx.id}`.toLowerCase().includes(q) ||
-          (rawId && String(tx.id || '').includes(rawId));
-        const nameMatch = (tx.productName || '').toLowerCase().includes(q);
-        const reasonMatch = (tx.reason || '').toLowerCase().includes(q);
-        const typeMatch = (tx.typeLabel || '').toLowerCase().includes(q);
-        if (!idMatch && !nameMatch && !reasonMatch && !typeMatch) {
-          return false;
-        }
-      }
-
-      return true;
-    });
-
-    // Client-side Sorting
-    result.sort((a, b) => {
-      if (orderBy === 'DATE') {
-        const timeA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
-        const timeB = b.createdAt ? new Date(b.createdAt).getTime() : 0;
-        if (timeB !== timeA) return timeB - timeA; // Descending (recent first)
-        return (Number(b.id) || 0) - (Number(a.id) || 0);
-      }
-      if (orderBy === 'PRODUCT') {
-        const nameCmp = (a.productName || '').localeCompare(b.productName || '');
-        if (nameCmp !== 0) return nameCmp;
-        const timeA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
-        const timeB = b.createdAt ? new Date(b.createdAt).getTime() : 0;
-        return timeB - timeA;
-      }
-      if (orderBy === 'ID') {
-        return (Number(a.id) || 0) - (Number(b.id) || 0);
-      }
-      return 0;
-    });
-
-    return result;
-  }, [enrichedTransactions, typeFilter, searchQuery, orderBy]);
+  // Whether anything narrows the list (the order does not)
+  const isFiltered = typeFilter !== 'ALL' || appliedSearch !== '';
 
   const hasActiveFilters =
     typeFilter !== 'ALL' || searchQuery.trim() !== '' || orderBy !== 'DATE';
@@ -373,7 +350,7 @@ export const StockHistoryPage = () => {
           <RefreshCw className="spinner" size={36} />
           <p>Fetching stock transaction audit logs...</p>
         </div>
-      ) : rawTransactions.length === 0 ? (
+      ) : !isFiltered && pageInfo.totalElements === 0 ? (
         <div className="empty-state card">
           <History size={48} className="text-muted" />
           <h3>No Transactions Recorded</h3>
@@ -389,11 +366,12 @@ export const StockHistoryPage = () => {
           </button>
         </div>
       ) : (
+        <>
         <div className="table-responsive card inventory-table-card">
           <div className="table-header-strip">
             <span className="table-count-label">
               Showing <strong>{filteredTransactions.length}</strong> of{' '}
-              <strong>{enrichedTransactions.length}</strong> recorded transactions
+              <strong>{pageInfo.totalElements}</strong> recorded transactions
             </span>
           </div>
 
@@ -470,6 +448,8 @@ export const StockHistoryPage = () => {
             </tbody>
           </table>
         </div>
+        <Pagination page={page} totalPages={pageInfo.totalPages} onPageChange={setPage} />
+        </>
       )}
     </div>
   );

@@ -1,4 +1,5 @@
 import axiosInstance from '../api/axiosInstance';
+import { listParams } from '../utils/paging';
 
 /**
  * NEW FILE: SupplierService
@@ -6,8 +7,9 @@ import axiosInstance from '../api/axiosInstance';
  */
 
 export const supplierService = {
-  getAllSuppliers: async () => {
-    const response = await axiosInstance.get('/api/suppliers');
+  // One page of suppliers. Filters: name, active. Returns { content, page }.
+  searchSuppliers: async (options = {}) => {
+    const response = await axiosInstance.get('/api/suppliers', { params: listParams(options) });
     return response.data;
   },
 

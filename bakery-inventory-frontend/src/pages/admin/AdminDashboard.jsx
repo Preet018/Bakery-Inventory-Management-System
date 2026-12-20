@@ -1,8 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { adminService } from '../../services/adminService';
-import { orderService } from '../../services/orderService';
-import { inventoryService } from '../../services/inventoryService';
+import { dashboardService, toManagerStats, toOrderStats, toInventoryStats } from '../../services/dashboardService';
 import { categoryService } from '../../services/categoryService';
 import { BackOfficeHeaderBadge } from '../../components/common/BackOfficeHeaderBadge';
 import {
@@ -58,59 +56,19 @@ export const AdminDashboard = () => {
       }
       setError(null);
 
-      const [managersRes, ordersRes, inventoryRes, categoriesRes] = await Promise.allSettled([
-        adminService.getInventoryManagers(),
-        orderService.getAllOrders(),
-        inventoryService.getAllInventory(),
+      // CHANGE: Counts come from one backend stats call instead of downloading every order and inventory row
+      const [statsRes, categoriesRes] = await Promise.allSettled([
+        dashboardService.getStats(),
         categoryService.getAllCategories(),
       ]);
 
-      // 1. Staff / Managers Overview
-      if (managersRes.status === 'fulfilled' && Array.isArray(managersRes.value)) {
-        const mgrs = managersRes.value;
-        const total = mgrs.length;
-        const active = mgrs.filter((m) => m.active !== false && m.isActive !== false).length;
-        const inactive = mgrs.filter((m) => m.active === false || m.isActive === false).length;
-        setManagerStats({ total, active, inactive });
-      }
-
-      // 2. Customer Orders Overview
-      if (ordersRes.status === 'fulfilled' && Array.isArray(ordersRes.value)) {
-        const ords = ordersRes.value;
-        const total = ords.length;
-        const placed = ords.filter((o) => (o.orderStatus || o.status) === 'PLACED').length;
-        const inProgress = ords.filter((o) =>
-          ['CONFIRMED', 'PROCESSING', 'READY'].includes(o.orderStatus || o.status)
-        ).length;
-        const delivered = ords.filter((o) => (o.orderStatus || o.status) === 'DELIVERED').length;
-        const cancelled = ords.filter((o) => (o.orderStatus || o.status) === 'CANCELLED').length;
-        setOrderStats({ total, placed, inProgress, delivered, cancelled });
-      }
-
-      // 3. Inventory Overview
-      if (inventoryRes.status === 'fulfilled' && Array.isArray(inventoryRes.value)) {
-        const invs = inventoryRes.value;
-        const total = invs.length;
-        let outOfStock = 0;
-        let lowStock = 0;
-        let optimal = 0;
-
-        invs.forEach((item) => {
-          const totalQty = item.quantity ?? 0;
-          const reservedQty = item.reservedQuantity ?? 0;
-          const availableQty = item.availableQuantity ?? Math.max(totalQty - reservedQty, 0);
-          const minThreshold = item.minimumStock ?? 5;
-
-          if (availableQty <= 0) {
-            outOfStock++;
-          } else if (item.lowStock || availableQty <= minThreshold) {
-            lowStock++;
-          } else {
-            optimal++;
-          }
-        });
-
-        setInventoryStats({ total, optimal, lowStock, outOfStock });
+      if (statsRes.status === 'fulfilled' && statsRes.value) {
+        // 1. Staff / Managers Overview
+        setManagerStats(toManagerStats(statsRes.value));
+        // 2. Customer Orders Overview
+        setOrderStats(toOrderStats(statsRes.value));
+        // 3. Inventory Overview
+        setInventoryStats(toInventoryStats(statsRes.value));
       }
 
       // 4. Categories Overview

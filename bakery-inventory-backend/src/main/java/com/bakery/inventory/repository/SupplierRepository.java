@@ -15,6 +15,16 @@ public interface SupplierRepository extends JpaRepository<Supplier, Integer> {
             FROM Supplier s
             WHERE (:active IS NULL OR s.isActive = :active)
               AND (:name IS NULL OR LOWER(s.name) LIKE LOWER(CONCAT('%', :name, '%')))
+              AND (:text IS NULL
+                   OR s.id = :textId
+                   OR LOWER(s.name) LIKE LOWER(CONCAT('%', :text, '%'))
+                   OR LOWER(s.email) LIKE LOWER(CONCAT('%', :text, '%'))
+                   OR s.phone LIKE CONCAT('%', :text, '%')
+                   OR LOWER(s.address) LIKE LOWER(CONCAT('%', :text, '%')))
             """)
-    Page<Supplier> search(@Param("active") Boolean active, @Param("name") String name, Pageable pageable);
+    Page<Supplier> search(@Param("active") Boolean active,
+                          @Param("name") String name,
+                          @Param("text") String text,
+                          @Param("textId") Integer textId,
+                          Pageable pageable);
 }

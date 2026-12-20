@@ -12,7 +12,8 @@ public interface SupplierService {
 
     SupplierResponse createSupplier(SupplierRequest request);
 
-    Page<SupplierResponse> searchSuppliers(Boolean active, String name, Pageable pageable);
+    /** Null filters mean any; {@code name} matches the name only, {@code text} the number, name, email, phone or address. */
+    Page<SupplierResponse> searchSuppliers(Boolean active, String name, String text, Pageable pageable);
 
     SupplierResponse getSupplierById(Integer id);
 

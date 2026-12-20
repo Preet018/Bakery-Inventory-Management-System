@@ -1,4 +1,5 @@
 import axiosInstance from '../api/axiosInstance';
+import { listParams } from '../utils/paging';
 
 /**
  * NEW FILE: StockTransactionService
@@ -6,23 +7,11 @@ import axiosInstance from '../api/axiosInstance';
  */
 
 export const stockTransactionService = {
-  getAllTransactions: async () => {
-    const response = await axiosInstance.get('/api/stock-transactions');
+  // One page of stock transactions. Filters: q (#id, product name, reason), type, productId, categoryId,
+  // orderId, from / to (YYYY-MM-DD). sort may be a list, e.g. ['productName,asc', 'createdAt,desc'].
+  // Returns { content, page }.
+  searchTransactions: async (options = {}) => {
+    const response = await axiosInstance.get('/api/stock-transactions', { params: listParams(options) });
     return response.data;
   },
-
-  getTransactionsByProductId: async (productId) => {
-    const response = await axiosInstance.get(`/api/stock-transactions/product/${productId}`);
-    return response.data;
-  },
-
-  getTransactionsByCategoryId: async (categoryId) => {
-    const response = await axiosInstance.get(`/api/stock-transactions/category/${categoryId}`);
-    return response.data;
-  },
-
-  getTransactionsByOrderId: async (orderId) => {
-    const response = await axiosInstance.get(`/api/stock-transactions/order/${orderId}`);
-    return response.data;
-  }
 };

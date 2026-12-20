@@ -7,11 +7,6 @@ import { listParams, pageContent } from '../utils/paging';
  */
 
 export const productService = {
-  // Get all active/available products
-  getAllProducts: async () => {
-    const response = await axiosInstance.get('/api/products');
-    return response.data;
-  },
 
   // One page of products. Filters: name (name only), q (#id, name, description, category, supplier),
   // categoryId, active. Returns the paged response { content, page }.

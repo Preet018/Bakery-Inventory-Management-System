@@ -35,8 +35,9 @@ public class SupplierServiceImpl implements SupplierService {
 
 
     @Override
-    public Page<SupplierResponse> searchSuppliers(Boolean active, String name, Pageable pageable) {
-        return supplierRepository.search(active, name, pageable).map(this::mapToResponse);
+    public Page<SupplierResponse> searchSuppliers(Boolean active, String name, String text, Pageable pageable) {
+        return supplierRepository.search(active, name, SearchText.text(text), SearchText.id(text), pageable)
+                .map(this::mapToResponse);
     }
 
     @Override

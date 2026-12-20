@@ -14,11 +14,6 @@ export const orderService = {
     return response.data; // CustomerOrderResponse
   },
 
-  // Get all orders (ADMIN)
-  getAllOrders: async () => {
-    const response = await axiosInstance.get('/api/orders');
-    return response.data;
-  },
 
   // Get specific order details (CUSTOMER / ADMIN)
   getOrderById: async (id) => {
@@ -35,11 +30,10 @@ export const orderService = {
   },
 
   // Every customer's orders for staff, one page at a time (newest first). Filters: q, status (array), userId.
-  searchOrders: async ({ status, ...options } = {}) => {
-    const params = new URLSearchParams();
-    Object.entries(listParams({ sort: 'createdAt,desc', ...options })).forEach(([key, value]) => params.append(key, value));
-    (Array.isArray(status) ? status : status ? [status] : []).forEach((s) => params.append('status', s));
-    const response = await axiosInstance.get('/api/orders', { params });
+  searchOrders: async (options = {}) => {
+    const response = await axiosInstance.get('/api/orders', {
+      params: listParams({ sort: 'createdAt,desc', ...options }),
+    });
     return response.data;
   },
 

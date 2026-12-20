@@ -1,4 +1,5 @@
 import axiosInstance from '../api/axiosInstance';
+import { listParams } from '../utils/paging';
 
 /**
  * NEW FILE: InventoryService
@@ -6,9 +7,20 @@ import axiosInstance from '../api/axiosInstance';
  */
 
 export const inventoryService = {
-  // Get full inventory list
-  getAllInventory: async () => {
-    const response = await axiosInstance.get('/api/inventory');
+
+  // One page of inventory rows, each with its product name and category.
+  // Filters: q (#id, product name, category name), categoryId, stock (OUT | LOW | OK). Returns { content, page }.
+  searchInventory: async (options = {}) => {
+    const response = await axiosInstance.get('/api/inventory', { params: listParams(options) });
+    return response.data;
+  },
+
+  // Counts and unit totals over the whole inventory (or what matches q / categoryId).
+  getSummary: async (filters = {}) => {
+    const params = {};
+    if (filters.q && filters.q.trim()) params.q = filters.q.trim();
+    if (filters.categoryId && filters.categoryId !== 'ALL') params.categoryId = filters.categoryId;
+    const response = await axiosInstance.get('/api/inventory/summary', { params });
     return response.data;
   },
 

@@ -23,14 +23,24 @@ export const pageMeta = (data) => {
   };
 };
 
-/** Query parameters for a list request; blank or 'ALL' filter values are left out. */
+/**
+ * Query parameters for a list request; blank or 'ALL' filter values are left out. An array value
+ * (e.g. several sort orders or statuses) becomes a repeated parameter: sort=a&sort=b.
+ */
 export const listParams = ({ page = 0, size = DEFAULT_PAGE_SIZE, sort, ...filters } = {}) => {
-  const params = { page, size };
-  if (sort) params.sort = sort;
-  Object.entries(filters).forEach(([key, value]) => {
+  const params = new URLSearchParams();
+  params.append('page', page);
+  params.append('size', size);
+
+  const add = (key, value) => {
     if (value === undefined || value === null || value === 'ALL') return;
     if (typeof value === 'string' && value.trim() === '') return;
-    params[key] = typeof value === 'string' ? value.trim() : value;
+    params.append(key, typeof value === 'string' ? value.trim() : value);
+  };
+
+  [].concat(sort ?? []).forEach((order) => add('sort', order));
+  Object.entries(filters).forEach(([key, value]) => {
+    [].concat(value ?? []).forEach((item) => add(key, item));
   });
   return params;
 };

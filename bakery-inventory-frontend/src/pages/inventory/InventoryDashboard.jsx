@@ -1,8 +1,8 @@
-import React, { useEffect, useState, useMemo } from 'react';
+import React, { useEffect, useState, useMemo, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { inventoryService } from '../../services/inventoryService';
-import { productService } from '../../services/productService';
-import { categoryService } from '../../services/categoryService';
+import Pagination from '../../components/common/Pagination';
+import { pageContent, pageMeta } from '../../utils/paging';
 import { StockOperationsModal } from './StockOperationsModal';
 import { BackOfficeHeaderBadge } from '../../components/common/BackOfficeHeaderBadge';
 import {
@@ -35,195 +35,138 @@ import {
  * - Dynamic Category filter and multi-filter toolbar with immediate row updates.
  * - Unified 5-button action toolbar per row (+ Stock In, Adjust, Damage, Return, Min. Level).
  */
+// Backend stock level for each KPI-card tab; ALL sends no filter.
+const STOCK_FILTERS = { ALL: undefined, LOW: 'LOW', OUT: 'OUT', OPTIMAL: 'OK' };
+
 export const InventoryDashboard = () => {
   const [rawInventory, setRawInventory] = useState([]);
-  const [productsMap, setProductsMap] = useState({});
-  const [categoriesMap, setCategoriesMap] = useState({});
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [lastUpdated, setLastUpdated] = useState(null);
 
+  // CHANGE: Rows arrive one page at a time; the backend applies the search and stock status filter.
+  const [page, setPage] = useState(0);
+  const [pageInfo, setPageInfo] = useState({ totalPages: 0, totalElements: 0 });
+  // Counts and unit totals over the whole inventory, for the KPI cards
+  const [summary, setSummary] = useState({ items: 0, outOfStock: 0, lowStock: 0, ok: 0, totalUnits: 0, availableUnits: 0 });
+  // Every row (up to 100), for the product picker in the stock operations modal
+  const [allInventory, setAllInventory] = useState([]);
+
   // Filters
-  const [filterMode, setFilterMode] = useState('ALL'); // ALL | LOW | OUT | OPTIMAL
+  const [filterMode, setFilterModeState] = useState('ALL'); // ALL | LOW | OUT | OPTIMAL
   const [searchQuery, setSearchQuery] = useState('');
+  const [appliedSearch, setAppliedSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('ALL');
 
   // Modal State
   const [activeModalProduct, setActiveModalProduct] = useState(null);
   const [operationType, setOperationType] = useState(null);
 
-  // Parallel fetch: Inventory data + Product catalog + Category catalog
+  const latestRequest = useRef(0);
+  const hasLoaded = useRef(false);
+
+  // Changing the stock status tab starts again from the first page.
+  const setFilterMode = (value) => {
+    setFilterModeState(value);
+    setPage(0);
+  };
+
+  // Apply the typed search after a short pause, starting again from the first page.
+  const appliedSearchRef = useRef('');
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const text = searchQuery.trim();
+      if (text !== appliedSearchRef.current) {
+        appliedSearchRef.current = text;
+        setAppliedSearch(text);
+        setPage(0);
+      }
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
+
+  // Fetch the current page of inventory rows and the whole-inventory summary. Each row carries its
+  // product name and category, so the product and category catalogs are not needed.
   const fetchDashboardData = async (isManualRefresh = false) => {
+    const requestId = ++latestRequest.current;
     try {
       if (isManualRefresh) {
         setRefreshing(true);
-      } else {
+      } else if (!hasLoaded.current) {
         setLoading(true);
       }
 
-      const [inventoryData, productsData, categoriesData] = await Promise.all([
-        inventoryService.getAllInventory(),
-        productService.getAllProducts().catch((err) => {
-          console.warn('Failed to fetch product catalog details for enrichment:', err);
-          return [];
+      const [inventoryData, summaryData] = await Promise.all([
+        inventoryService.searchInventory({
+          page,
+          size: 20,
+          q: appliedSearch,
+          stock: STOCK_FILTERS[filterMode],
         }),
-        categoryService.getAllCategories().catch((err) => {
-          console.warn('Failed to fetch category catalog details for enrichment:', err);
-          return [];
-        }),
+        inventoryService.getSummary(),
       ]);
+      if (requestId !== latestRequest.current) return;
 
-      // Category Map: categoryId -> categoryName
-      const catMap = {};
-      if (Array.isArray(categoriesData)) {
-        categoriesData.forEach((cat) => {
-          if (cat && cat.id) {
-            catMap[cat.id] = cat.name;
-          }
-        });
-      }
-      setCategoriesMap(catMap);
-
-      // Product Map: productId -> product object
-      const prodMap = {};
-      if (Array.isArray(productsData)) {
-        productsData.forEach((prod) => {
-          if (prod && prod.id) {
-            prodMap[prod.id] = prod;
-          }
-        });
-      }
-      setProductsMap(prodMap);
-
-      setRawInventory(Array.isArray(inventoryData) ? inventoryData : []);
+      setRawInventory(pageContent(inventoryData));
+      setPageInfo(pageMeta(inventoryData));
+      setSummary(summaryData);
+      hasLoaded.current = true;
       setLastUpdated(new Date());
     } catch (err) {
       console.error('Failed to load inventory dashboard data:', err);
     } finally {
-      setLoading(false);
-      setRefreshing(false);
+      if (requestId === latestRequest.current) {
+        setLoading(false);
+        setRefreshing(false);
+      }
     }
   };
 
   useEffect(() => {
     fetchDashboardData();
-  }, []);
+  }, [page, appliedSearch, filterMode]);
 
   // Enriched inventory records with distinct Total Stock & Available Stock
-  const enrichedInventory = useMemo(() => {
-    return rawInventory.map((item) => {
-      const prodId = item.productId || item.id;
-      const productInfo = productsMap[prodId] || {};
+  const enrichRow = (item) => {
+    const prodId = item.productId || item.id;
+    const totalQty = item.quantity ?? 0;
+    const reservedQty = item.reservedQuantity ?? 0;
+    const availableQty =
+      item.availableQuantity ?? Math.max(totalQty - reservedQty, 0);
+    const minThreshold = item.minimumStock ?? 5;
 
-      const categoryId = productInfo.categoryId || item.categoryId;
-      const resolvedCategory =
-        (categoryId && categoriesMap[categoryId]) ||
-        productInfo.categoryName ||
-        productInfo.category?.name ||
-        item.categoryName ||
-        'Bakery';
+    const isOut = availableQty <= 0;
+    const isLow = !isOut && (item.lowStock ?? (availableQty <= minThreshold));
+    const isOptimal = !isOut && !isLow;
 
-      const totalQty = item.quantity ?? 0;
-      const reservedQty = item.reservedQuantity ?? 0;
-      const availableQty =
-        item.availableQuantity ?? Math.max(totalQty - reservedQty, 0);
-      const minThreshold = item.minimumStock ?? 5;
+    return {
+      ...item,
+      productId: prodId,
+      productName: item.productName || item.name || `Product #${prodId}`,
+      categoryName: item.categoryName || 'Bakery',
+      totalQuantity: totalQty,
+      reservedQuantity: reservedQty,
+      availableQuantity: availableQty,
+      minimumStock: minThreshold,
+      isOutOfStock: isOut,
+      isLowStock: isLow,
+      isOptimalStock: isOptimal,
+    };
+  };
 
-      const isOut = availableQty <= 0;
-      const isLow = !isOut && (item.lowStock ?? (availableQty <= minThreshold));
-      const isOptimal = !isOut && !isLow;
+  const enrichedInventory = useMemo(() => rawInventory.map(enrichRow), [rawInventory]);
+  const enrichedAllInventory = useMemo(() => allInventory.map(enrichRow), [allInventory]);
 
-      return {
-        ...item,
-        productId: prodId,
-        productName: productInfo.name || item.productName || item.name || `Product #${prodId}`,
-        categoryName: resolvedCategory,
-        price: productInfo.price ?? item.price ?? 0,
-        imageUrl: productInfo.imageUrl || productInfo.imagePath || item.imageUrl || null,
-        totalQuantity: totalQty,
-        reservedQuantity: reservedQty,
-        availableQuantity: availableQty,
-        minimumStock: minThreshold,
-        isOutOfStock: isOut,
-        isLowStock: isLow,
-        isOptimalStock: isOptimal,
-      };
-    });
-  }, [rawInventory, productsMap, categoriesMap]);
+  // GLOBAL KPI Metrics (whole inventory, computed by the backend based on Available Stock)
+  const totalProductsCount = summary.items;
+  const lowStockCount = summary.lowStock;
+  const outOfStockCount = summary.outOfStock;
+  const optimalStockCount = summary.ok;
+  const totalAvailableUnits = summary.availableUnits;
+  const totalTrackedUnits = summary.totalUnits;
 
-  // Extract unique category options dynamically from enriched inventory and categoriesMap
-  const categoryOptions = useMemo(() => {
-    const categories = new Set();
-    Object.values(categoriesMap).forEach((name) => {
-      if (name && typeof name === 'string' && name.trim()) {
-        categories.add(name.trim());
-      }
-    });
-    enrichedInventory.forEach((item) => {
-      if (item.categoryName && typeof item.categoryName === 'string' && item.categoryName.trim()) {
-        categories.add(item.categoryName.trim());
-      }
-    });
-    return Array.from(categories).sort();
-  }, [categoriesMap, enrichedInventory]);
-
-  // GLOBAL KPI Metrics (Strictly calculated over the entire inventory dataset based on Available Stock)
-  const totalProductsCount = enrichedInventory.length;
-  const lowStockCount = enrichedInventory.filter((i) => i.isLowStock).length;
-  const outOfStockCount = enrichedInventory.filter((i) => i.isOutOfStock).length;
-  const optimalStockCount = enrichedInventory.filter((i) => i.isOptimalStock).length;
-  const totalAvailableUnits = enrichedInventory.reduce(
-    (sum, item) => sum + (item.availableQuantity || 0),
-    0
-  );
-  const totalTrackedUnits = enrichedInventory.reduce(
-    (sum, item) => sum + (item.totalQuantity || 0),
-    0
-  );
-
-  // Contextual inventory filtered by non-status filters (Search query & Category)
-  const contextuallyFilteredInventory = useMemo(() => {
-    return enrichedInventory.filter((item) => {
-      // Category Filter
-      if (selectedCategory !== 'ALL' && item.categoryName !== selectedCategory) {
-        return false;
-      }
-
-      // Search Query
-      if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase().trim();
-        const rawId = q.replace(/^#\s*/, '');
-        const idMatch =
-          String(item.productId || '') === rawId ||
-          `#${item.productId}`.toLowerCase().includes(q) ||
-          (rawId && String(item.productId || '').includes(rawId));
-        const nameMatch = (item.productName || '').toLowerCase().includes(q);
-        const catMatch = (item.categoryName || '').toLowerCase().includes(q);
-        const supplierMatch = (item.supplierName || '').toLowerCase().includes(q);
-        if (!nameMatch && !catMatch && !supplierMatch && !idMatch) {
-          return false;
-        }
-      }
-
-      return true;
-    });
-  }, [enrichedInventory, selectedCategory, searchQuery]);
-
-  // Status Tab Counts (Dynamically calculated from the search/category-filtered subset)
-  const tabAllCount = contextuallyFilteredInventory.length;
-  const tabLowCount = contextuallyFilteredInventory.filter((i) => i.isLowStock).length;
-  const tabOutCount = contextuallyFilteredInventory.filter((i) => i.isOutOfStock).length;
-  const tabOptimalCount = contextuallyFilteredInventory.filter((i) => i.isOptimalStock).length;
-
-  // Final filtered inventory list for the data table (applying status filter onto contextual dataset)
-  const filteredInventory = useMemo(() => {
-    return contextuallyFilteredInventory.filter((item) => {
-      if (filterMode === 'LOW' && !item.isLowStock) return false;
-      if (filterMode === 'OUT' && !item.isOutOfStock) return false;
-      if (filterMode === 'OPTIMAL' && !item.isOptimalStock) return false;
-      return true;
-    });
-  }, [contextuallyFilteredInventory, filterMode]);
+  // The current page, already searched and filtered by the backend
+  const filteredInventory = enrichedInventory;
 
   const hasActiveFilters = filterMode !== 'ALL' || selectedCategory !== 'ALL' || searchQuery.trim() !== '';
 
@@ -239,7 +182,7 @@ export const InventoryDashboard = () => {
     if (targetMode === 'ALL') {
       setFilterMode('ALL');
     } else {
-      setFilterMode((prev) => (prev === targetMode ? 'ALL' : targetMode));
+      setFilterMode(filterMode === targetMode ? 'ALL' : targetMode);
     }
   };
 
@@ -247,6 +190,11 @@ export const InventoryDashboard = () => {
   const openOperationModal = (item = null, type = 'PURCHASE') => {
     setActiveModalProduct(item);
     setOperationType(type);
+    // The modal's product picker lists the whole inventory, not just this page.
+    inventoryService
+      .searchInventory({ page: 0, size: 100, sort: 'id' })
+      .then((data) => setAllInventory(pageContent(data)))
+      .catch((err) => console.error('Failed to load inventory for the product picker:', err));
   };
 
   return (
@@ -504,11 +452,12 @@ export const InventoryDashboard = () => {
           </button>
         </div>
       ) : (
+        <>
         <div className="table-responsive card inventory-table-card">
           <div className="table-header-strip">
             <span className="table-count-label">
               Showing <strong>{filteredInventory.length}</strong> of{' '}
-              <strong>{totalProductsCount}</strong> tracked products
+              <strong>{pageInfo.totalElements}</strong> tracked products
             </span>
           </div>
 
@@ -673,6 +622,8 @@ export const InventoryDashboard = () => {
             </tbody>
           </table>
         </div>
+        <Pagination page={page} totalPages={pageInfo.totalPages} onPageChange={setPage} />
+        </>
       )}
 
       {/* ===================================================
@@ -681,7 +632,7 @@ export const InventoryDashboard = () => {
       {operationType && (
         <StockOperationsModal
           product={activeModalProduct}
-          inventoryList={enrichedInventory}
+          inventoryList={enrichedAllInventory.length > 0 ? enrichedAllInventory : enrichedInventory}
           operationType={operationType}
           onClose={() => {
             setActiveModalProduct(null);

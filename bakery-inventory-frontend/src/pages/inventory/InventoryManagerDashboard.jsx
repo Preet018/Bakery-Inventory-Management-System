@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { orderService } from '../../services/orderService';
-import { inventoryService } from '../../services/inventoryService';
+import { dashboardService, toOrderStats, toInventoryStats } from '../../services/dashboardService';
 import { BackOfficeHeaderBadge } from '../../components/common/BackOfficeHeaderBadge';
 import {
   Package,
@@ -57,49 +56,14 @@ export const InventoryManagerDashboard = () => {
       }
       setError(null);
 
-      const [ordersRes, inventoryRes] = await Promise.allSettled([
-        orderService.getAllOrders(),
-        inventoryService.getAllInventory(),
-      ]);
+      // CHANGE: Counts come from one backend stats call instead of downloading every order and inventory row
+      const stats = await dashboardService.getStats();
 
       // 1. Customer Orders Overview
-      if (ordersRes.status === 'fulfilled' && Array.isArray(ordersRes.value)) {
-        const ords = ordersRes.value;
-        const total = ords.length;
-        const placed = ords.filter((o) => (o.orderStatus || o.status) === 'PLACED').length;
-        const inProgress = ords.filter((o) =>
-          ['CONFIRMED', 'PROCESSING', 'READY'].includes(o.orderStatus || o.status)
-        ).length;
-        const delivered = ords.filter((o) => (o.orderStatus || o.status) === 'DELIVERED').length;
-        const cancelled = ords.filter((o) => (o.orderStatus || o.status) === 'CANCELLED').length;
-        setOrderStats({ total, placed, inProgress, delivered, cancelled });
-      }
+      setOrderStats(toOrderStats(stats));
 
       // 2. Inventory & Stock Health Overview
-      if (inventoryRes.status === 'fulfilled' && Array.isArray(inventoryRes.value)) {
-        const invs = inventoryRes.value;
-        const total = invs.length;
-        let outOfStock = 0;
-        let lowStock = 0;
-        let optimal = 0;
-
-        invs.forEach((item) => {
-          const totalQty = item.quantity ?? 0;
-          const reservedQty = item.reservedQuantity ?? 0;
-          const availableQty = item.availableQuantity ?? Math.max(totalQty - reservedQty, 0);
-          const minThreshold = item.minimumStock ?? 5;
-
-          if (availableQty <= 0) {
-            outOfStock++;
-          } else if (item.lowStock || availableQty <= minThreshold) {
-            lowStock++;
-          } else {
-            optimal++;
-          }
-        });
-
-        setInventoryStats({ total, optimal, lowStock, outOfStock });
-      }
+      setInventoryStats(toInventoryStats(stats));
 
       setLastUpdated(new Date());
     } catch (err) {

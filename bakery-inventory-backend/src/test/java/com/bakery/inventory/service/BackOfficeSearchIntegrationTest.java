@@ -38,6 +38,7 @@ class BackOfficeSearchIntegrationTest {
     @Autowired private InventoryService inventoryService;
     @Autowired private StockTransactionService stockTransactionService;
     @Autowired private ProductService productService;
+    @Autowired private SupplierService supplierService;
 
     @BeforeEach
     void setUp() {
@@ -118,6 +119,18 @@ class BackOfficeSearchIntegrationTest {
         // ids wins over the other filters: it is how the cart refreshes exactly its own items.
         assertEquals(List.of(product.getId(), other.getId()),
                 productIds(productService.searchProducts(null, null, null, "no such text", List.of(other.getId(), product.getId()), PageRequest.of(0, 20, org.springframework.data.domain.Sort.by("id")))));
+    }
+
+    @Test
+    void supplierSearchMatchesNumberAndName() {
+        Product product = fixtures.productWithStock(1);
+        Integer supplierId = product.getSupplier().getId();
+        String supplierName = product.getSupplier().getName();
+
+        var byNumber = supplierService.searchSuppliers(null, null, "#" + supplierId, PAGE);
+        assertEquals(List.of(supplierId), byNumber.getContent().stream().map(s -> s.getId()).toList());
+        assertEquals(1, supplierService.searchSuppliers(true, null, supplierName.toUpperCase(), PAGE).getTotalElements());
+        assertEquals(0, supplierService.searchSuppliers(false, null, supplierName, PAGE).getTotalElements());
     }
 
     private static List<Integer> productIds(org.springframework.data.domain.Page<com.bakery.inventory.dto.product.ProductResponse> page) {

@@ -1,9 +1,11 @@
-import React, { useEffect, useState, useMemo } from 'react';
+import React, { useEffect, useState, useMemo, useRef } from 'react';
 import { productService } from '../../services/productService';
 import { categoryService } from '../../services/categoryService';
 import { supplierService } from '../../services/supplierService';
 import { BackOfficeHeaderBadge } from '../../components/common/BackOfficeHeaderBadge';
 import { CustomSelect } from '../../components/common/CustomSelect';
+import Pagination from '../../components/common/Pagination';
+import { pageContent, pageMeta } from '../../utils/paging';
 import { getErrorMessage, getFieldErrors } from '../../utils/apiError';
 import {
   Package,
@@ -226,8 +228,15 @@ const AdminProductCard = ({
   );
 };
 
+// Backend "active" filter for each status tab; ALL sends none.
+const STATUS_FILTER_ACTIVE = { ALL: undefined, ACTIVE: true, INACTIVE: false };
+
 export const ProductManagementPage = () => {
   const [products, setProducts] = useState([]);
+  // CHANGE: Products arrive one page at a time; the backend applies the search, status and category.
+  const [page, setPage] = useState(0);
+  const [pageInfo, setPageInfo] = useState({ totalPages: 0, totalElements: 0 });
+  const [counts, setCounts] = useState({ total: 0, active: 0 });
   const [categories, setCategories] = useState([]);
   const [suppliers, setSuppliers] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -238,8 +247,36 @@ export const ProductManagementPage = () => {
 
   // Search & Filter state
   const [searchQuery, setSearchQuery] = useState('');
-  const [statusFilter, setStatusFilter] = useState('ALL'); // 'ALL' | 'ACTIVE' | 'INACTIVE'
-  const [categoryFilter, setCategoryFilter] = useState('ALL');
+  const [appliedSearch, setAppliedSearch] = useState('');
+  const [statusFilter, setStatusFilterState] = useState('ALL'); // 'ALL' | 'ACTIVE' | 'INACTIVE'
+  const [categoryFilter, setCategoryFilterState] = useState('ALL');
+
+  // Changing a filter starts again from the first page.
+  const setStatusFilter = (value) => {
+    setStatusFilterState(value);
+    setPage(0);
+  };
+  const setCategoryFilter = (value) => {
+    setCategoryFilterState(value);
+    setPage(0);
+  };
+
+  // Apply the typed search after a short pause, starting again from the first page.
+  const appliedSearchRef = useRef('');
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const text = searchQuery.trim();
+      if (text !== appliedSearchRef.current) {
+        appliedSearchRef.current = text;
+        setAppliedSearch(text);
+        setPage(0);
+      }
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
+
+  const latestRequest = useRef(0);
+  const hasLoaded = useRef(false);
 
   // Modals state
   const [showCreateModal, setShowCreateModal] = useState(false);
@@ -290,42 +327,64 @@ export const ProductManagementPage = () => {
     return map;
   }, [suppliers]);
 
-  // Fetch all initial data
+  // Categories and suppliers for names, filters and the product form: short lists, loaded once (and on Refresh)
+  const fetchReferenceData = async () => {
+    const [categoriesData, suppliersData] = await Promise.all([
+      categoryService.getAllCategories().catch(() => []),
+      supplierService.searchSuppliers({ page: 0, size: 100, sort: 'name' }).catch(() => null),
+    ]);
+    setCategories(Array.isArray(categoriesData) ? categoriesData : []);
+    setSuppliers(pageContent(suppliersData));
+  };
+
+  // Fetch the current page of products and the active / total counts for the KPI cards
   const fetchData = async (isManual = false) => {
+    const requestId = ++latestRequest.current;
     try {
       if (isManual) {
         setRefreshing(true);
-      } else {
+      } else if (!hasLoaded.current) {
         setLoading(true);
       }
       setPageError(null);
 
-      const [productsData, categoriesData, suppliersData] = await Promise.all([
-        productService.getAllProducts(),
-        categoryService.getAllCategories().catch(() => []),
-        supplierService.getAllSuppliers().catch(() => []),
+      const [productsData, allData, activeData] = await Promise.all([
+        productService.searchProducts({
+          page,
+          size: 20,
+          q: appliedSearch,
+          active: STATUS_FILTER_ACTIVE[statusFilter],
+          categoryId: categoryFilter,
+        }),
+        productService.searchProducts({ page: 0, size: 1 }),
+        productService.searchProducts({ page: 0, size: 1, active: true }),
+        isManual || !hasLoaded.current ? fetchReferenceData() : null,
       ]);
+      if (requestId !== latestRequest.current) return;
 
-      setProducts(Array.isArray(productsData) ? productsData : []);
-      setCategories(Array.isArray(categoriesData) ? categoriesData : []);
-      setSuppliers(Array.isArray(suppliersData) ? suppliersData : []);
+      setProducts(pageContent(productsData));
+      setPageInfo(pageMeta(productsData));
+      setCounts({ total: pageMeta(allData).totalElements, active: pageMeta(activeData).totalElements });
+      hasLoaded.current = true;
       setLastUpdated(new Date());
     } catch (err) {
+      if (requestId !== latestRequest.current) return;
       console.error('Failed to load product management data:', err);
       setPageError(
         err.response?.data?.message ||
-          err.response?.data ||
           'Failed to load products. Please check server connection.'
       );
     } finally {
-      setLoading(false);
-      setRefreshing(false);
+      if (requestId === latestRequest.current) {
+        setLoading(false);
+        setRefreshing(false);
+      }
     }
   };
 
   useEffect(() => {
     fetchData();
-  }, []);
+  }, [page, appliedSearch, statusFilter, categoryFilter]);
 
   // Auto-dismiss success message
   useEffect(() => {
@@ -335,41 +394,13 @@ export const ProductManagementPage = () => {
     }
   }, [successMsg]);
 
-  // Client-side filtering
-  const filteredProducts = useMemo(() => {
-    return products.filter((product) => {
-      // 1. Status Filter
-      if (statusFilter === 'ACTIVE' && !product.isActive) return false;
-      if (statusFilter === 'INACTIVE' && product.isActive) return false;
+  // The current page, already searched and filtered by the backend
+  const filteredProducts = products;
 
-      // 2. Category Filter
-      if (categoryFilter !== 'ALL' && String(product.categoryId) !== String(categoryFilter)) {
-        return false;
-      }
-
-      // 3. Search Query Filter
-      if (searchQuery.trim()) {
-        const q = searchQuery.trim().toLowerCase();
-        const idMatch =
-          String(product.id) === q.replace(/^#\s*/, '') ||
-          `#${product.id}`.toLowerCase().includes(q);
-        const nameMatch = product.name?.toLowerCase().includes(q);
-        const categoryName = categoriesMap[product.categoryId] || '';
-        const categoryMatch = categoryName.toLowerCase().includes(q);
-        const supplierName = suppliersMap[product.supplierId] || '';
-        const supplierMatch = supplierName.toLowerCase().includes(q);
-
-        return idMatch || nameMatch || categoryMatch || supplierMatch;
-      }
-
-      return true;
-    });
-  }, [products, statusFilter, categoryFilter, searchQuery, categoriesMap, suppliersMap]);
-
-  // KPI Calculations
-  const totalCount = products.length;
-  const activeCount = products.filter((p) => p.isActive).length;
-  const inactiveCount = products.filter((p) => !p.isActive).length;
+  // KPI Calculations (all products, counted by the backend)
+  const totalCount = counts.total;
+  const activeCount = counts.active;
+  const inactiveCount = Math.max(0, counts.total - counts.active);
 
   const hasActiveFilters =
     searchQuery.trim() !== '' || statusFilter !== 'ALL' || categoryFilter !== 'ALL';
@@ -467,6 +498,7 @@ export const ProductManagementPage = () => {
 
       const created = await productService.createProduct(productPayload, createImages);
       setProducts((prev) => [created, ...prev]);
+      fetchData(); // refresh the counts and the filtered page
       setSuccessMsg(`Product "${created.name}" created successfully.`);
       setLastUpdated(new Date());
       setShowCreateModal(false);
@@ -554,6 +586,7 @@ export const ProductManagementPage = () => {
       setProducts((prev) =>
         prev.map((p) => (p.id === updated.id ? { ...p, ...updated } : p))
       );
+      fetchData(); // refresh the counts and the filtered page
       setLastUpdated(new Date());
       setStatusActionProduct(null);
     } catch (err) {
@@ -805,7 +838,7 @@ export const ProductManagementPage = () => {
       {!loading && products.length > 0 && (
         <div className="table-header-strip mb-4" style={{ borderRadius: 'var(--radius-sm, 8px)', border: '1px solid var(--color-border, #E5E7EB)' }}>
           <span className="table-count-label">
-            Showing&nbsp;<strong>{filteredProducts.length}</strong>&nbsp;of&nbsp;<strong>{products.length}</strong>&nbsp;products
+            Showing&nbsp;<strong>{filteredProducts.length}</strong>&nbsp;of&nbsp;<strong>{pageInfo.totalElements}</strong>&nbsp;products
           </span>
         </div>
       )}
@@ -818,7 +851,7 @@ export const ProductManagementPage = () => {
             <RefreshCw size={28} className="spinner text-primary" />
             <p>Loading bakery products...</p>
           </div>
-        ) : products.length === 0 ? (
+        ) : totalCount === 0 ? (
           // CHANGE: Standardized empty dataset state with create CTA
           <div className="card empty-state empty-table-state">
             <div className="empty-icon-circle">
@@ -857,6 +890,9 @@ export const ProductManagementPage = () => {
               />
             ))}
           </div>
+        )}
+        {!loading && filteredProducts.length > 0 && (
+          <Pagination page={page} totalPages={pageInfo.totalPages} onPageChange={setPage} />
         )}
       </div>
 

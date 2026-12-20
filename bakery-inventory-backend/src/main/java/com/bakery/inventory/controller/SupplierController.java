@@ -38,9 +38,10 @@ public class SupplierController {
     public ResponseEntity<PagedModel<SupplierResponse>> searchSuppliers(
             @RequestParam(required = false) Boolean active,
             @RequestParam(required = false) String name,
+            @RequestParam(required = false) String q,
             @PageableDefault(sort = "name") Pageable pageable) {
         return ResponseEntity.ok(new PagedModel<>(
-                supplierService.searchSuppliers(active, Paging.search(name), Paging.allowSortBy(pageable, "id", "name"))
+                supplierService.searchSuppliers(active, Paging.search(name), q, Paging.allowSortBy(pageable, "id", "name"))
         ));
     }
 

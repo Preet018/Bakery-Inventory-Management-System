@@ -1,8 +1,9 @@
-import React, { useEffect, useState, useMemo } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { orderService } from '../../services/orderService';
-import { productService } from '../../services/productService';
+import Pagination from '../../components/common/Pagination';
+import { pageContent, pageMeta } from '../../utils/paging';
 import { BackOfficeHeaderBadge } from '../../components/common/BackOfficeHeaderBadge';
 import { getErrorMessage } from '../../utils/apiError';
 import {
@@ -128,17 +129,31 @@ const ORDER_LIFECYCLE_STEPS = ['PLACED', 'CONFIRMED', 'PROCESSING', 'READY', 'DE
  * - Strict status transition controls complying with backend business rules.
  * - Order cancellation capability with safety confirmation.
  */
+// Which order statuses each status tab (KPI card) lists; ALL sends no status filter.
+const STATUS_TAB_GROUPS = {
+  ALL: [],
+  PLACED: ['PLACED', 'PENDING_PAYMENT'],
+  IN_PROGRESS: ['CONFIRMED', 'PROCESSING', 'READY'],
+  DELIVERED: ['DELIVERED'],
+  CANCELLED: ['CANCELLED'],
+};
+
 export const AdminOrderManagementPage = () => {
   const { user, isAdmin, isInventoryManager } = useAuth();
   const [orders, setOrders] = useState([]);
-  const [productsMap, setProductsMap] = useState({});
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [lastUpdated, setLastUpdated] = useState(null);
 
+  // CHANGE: Orders arrive one page at a time; the backend applies the search and status tab.
+  const [page, setPage] = useState(0);
+  const [pageInfo, setPageInfo] = useState({ totalPages: 0, totalElements: 0 });
+  const [statusCounts, setStatusCounts] = useState({});
+
   // Search & Filter State
   const [searchQuery, setSearchQuery] = useState('');
-  const [statusFilter, setStatusFilter] = useState('ALL');
+  const [appliedSearch, setAppliedSearch] = useState('');
+  const [statusFilter, setStatusFilterState] = useState('ALL');
 
   // Modal State
   const [selectedOrder, setSelectedOrder] = useState(null);
@@ -147,136 +162,93 @@ export const AdminOrderManagementPage = () => {
   const [actionError, setActionError] = useState(null);
   const [successBanner, setSuccessBanner] = useState(null);
 
-  // Fetch all orders and products for catalog enrichment
+  const latestRequest = useRef(0);
+  const hasLoaded = useRef(false);
+
+  // Changing the status tab starts again from the first page.
+  const setStatusFilter = (value) => {
+    setStatusFilterState(value);
+    setPage(0);
+  };
+
+  // Apply the typed search after a short pause, starting again from the first page.
+  const appliedSearchRef = useRef('');
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const text = searchQuery.trim();
+      if (text !== appliedSearchRef.current) {
+        appliedSearchRef.current = text;
+        setAppliedSearch(text);
+        setPage(0);
+      }
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
+
+  // Fetch the current page of orders (newest first) and the per-status counts for the KPI cards
   const fetchOrdersAndCatalog = async (isManualRefresh = false) => {
+    const requestId = ++latestRequest.current;
     try {
       if (isManualRefresh) {
         setRefreshing(true);
-      } else {
+      } else if (!hasLoaded.current) {
         setLoading(true);
       }
 
-      const [ordersData, productsData] = await Promise.all([
-        orderService.getAllOrders().catch((err) => {
-          console.error('Error fetching orders:', err);
-          return [];
+      const [ordersData, countsData] = await Promise.all([
+        orderService.searchOrders({
+          page,
+          size: 20,
+          q: appliedSearch,
+          status: STATUS_TAB_GROUPS[statusFilter],
         }),
-        productService.getAllProducts().catch((err) => {
-          console.error('Error fetching products for enrichment:', err);
-          return [];
+        orderService.getStatusCounts().catch((err) => {
+          console.error('Error fetching order counts:', err);
+          return null;
         }),
       ]);
+      if (requestId !== latestRequest.current) return;
 
-      // Map products for fast lookup by productId
-      const pMap = {};
-      if (Array.isArray(productsData)) {
-        productsData.forEach((p) => {
-          pMap[p.id] = p;
-        });
-      }
-      setProductsMap(pMap);
-
-      // Sort newest orders first (descending by createdAt or ID)
-      const sorted = Array.isArray(ordersData)
-        ? [...ordersData].sort((a, b) => {
-            const dateA = new Date(a.createdAt || 0).getTime();
-            const dateB = new Date(b.createdAt || 0).getTime();
-            if (dateA !== dateB) return dateB - dateA;
-            return (b.id || 0) - (a.id || 0);
-          })
-        : [];
-
-      setOrders(sorted);
+      const pageOrders = pageContent(ordersData);
+      setOrders(pageOrders);
+      setPageInfo(pageMeta(ordersData));
+      if (countsData) setStatusCounts(countsData);
 
       // Refresh currently open modal if any
       if (selectedOrder) {
-        const refreshedCurrent = sorted.find((o) => o.id === selectedOrder.id);
+        const refreshedCurrent = pageOrders.find((o) => o.id === selectedOrder.id);
         if (refreshedCurrent) {
           setSelectedOrder(refreshedCurrent);
         }
       }
 
+      hasLoaded.current = true;
       setLastUpdated(new Date());
     } catch (err) {
       console.error('Failed to load orders:', err);
     } finally {
-      setLoading(false);
-      setRefreshing(false);
+      if (requestId === latestRequest.current) {
+        setLoading(false);
+        setRefreshing(false);
+      }
     }
   };
 
   useEffect(() => {
     fetchOrdersAndCatalog();
-  }, []);
+  }, [page, appliedSearch, statusFilter]);
 
-  // Summary Metrics
-  const totalOrders = orders.length;
+  // Summary Metrics (all orders, from the backend's per-status counts)
+  const countOf = (...statuses) => statuses.reduce((sum, s) => sum + (Number(statusCounts[s]) || 0), 0);
+  const totalOrders = Object.values(statusCounts).reduce((sum, n) => sum + (Number(n) || 0), 0);
   // CHANGE: Include both PLACED and PENDING_PAYMENT under New/Placed orders metric
-  const placedOrders = orders.filter((o) => ['PLACED', 'PENDING_PAYMENT'].includes(o.orderStatus || o.status)).length;
-  const inProgressOrders = orders.filter((o) =>
-    ['CONFIRMED', 'PROCESSING', 'READY'].includes(o.orderStatus || o.status)
-  ).length;
-  const deliveredOrders = orders.filter((o) => (o.orderStatus || o.status) === 'DELIVERED').length;
-  const cancelledOrders = orders.filter((o) => (o.orderStatus || o.status) === 'CANCELLED').length;
+  const placedOrders = countOf('PLACED', 'PENDING_PAYMENT');
+  const inProgressOrders = countOf('CONFIRMED', 'PROCESSING', 'READY');
+  const deliveredOrders = countOf('DELIVERED');
+  const cancelledOrders = countOf('CANCELLED');
 
-  // Contextual orders filtered by search query (Manage Inventory pattern)
-  const contextuallyFilteredOrders = useMemo(() => {
-    return orders.filter((order) => {
-      if (searchQuery.trim()) {
-        const q = searchQuery.trim().toLowerCase();
-        const rawId = q.replace(/^#\s*/, '');
-
-        const idMatch =
-          String(order.id || '') === rawId ||
-          `#${order.id}`.toLowerCase().includes(q) ||
-          (rawId && String(order.id || '').includes(rawId));
-        const usernameMatch = (order.username || '').toLowerCase().includes(q);
-        const phoneMatch = (order.customerPhone || order.phone || '').toLowerCase().includes(q);
-        const locationMatch =
-          (order.deliveryAddress || '').toLowerCase().includes(q) ||
-          (order.deliveryLandmark || '').toLowerCase().includes(q) ||
-          (order.deliveryCity || '').toLowerCase().includes(q) ||
-          (order.deliveryState || '').toLowerCase().includes(q);
-
-        const itemMatch = (order.items || []).some((item) => {
-          const product = productsMap[item.productId];
-          return (product?.name || '').toLowerCase().includes(q);
-        });
-
-        if (!idMatch && !usernameMatch && !phoneMatch && !locationMatch && !itemMatch) {
-          return false;
-        }
-      }
-
-      return true;
-    });
-  }, [orders, searchQuery, productsMap]);
-
-  // Status Tab Counts (Dynamically calculated from the search-filtered subset)
-  const tabAllCount = contextuallyFilteredOrders.length;
-  // CHANGE: Include both PLACED and PENDING_PAYMENT in tab count
-  const tabPlacedCount = contextuallyFilteredOrders.filter((o) => ['PLACED', 'PENDING_PAYMENT'].includes(o.orderStatus || o.status)).length;
-  const tabInProgressCount = contextuallyFilteredOrders.filter((o) =>
-    ['CONFIRMED', 'PROCESSING', 'READY'].includes(o.orderStatus || o.status)
-  ).length;
-  const tabDeliveredCount = contextuallyFilteredOrders.filter((o) => (o.orderStatus || o.status) === 'DELIVERED').length;
-  const tabCancelledCount = contextuallyFilteredOrders.filter((o) => (o.orderStatus || o.status) === 'CANCELLED').length;
-
-  // Final filtered orders list for the data table (applying status filter onto contextual dataset)
-  const filteredOrders = useMemo(() => {
-    return contextuallyFilteredOrders.filter((order) => {
-      const currentStatus = order.orderStatus || order.status || 'PLACED';
-      if (statusFilter === 'ALL') return true;
-      if (statusFilter === 'IN_PROGRESS') {
-        return ['CONFIRMED', 'PROCESSING', 'READY'].includes(currentStatus);
-      }
-      // CHANGE: Match PLACED tab with both PLACED and PENDING_PAYMENT
-      if (statusFilter === 'PLACED') {
-        return ['PLACED', 'PENDING_PAYMENT'].includes(currentStatus);
-      }
-      return currentStatus === statusFilter;
-    });
-  }, [contextuallyFilteredOrders, statusFilter]);
+  // The current page, already searched and filtered by the backend
+  const filteredOrders = orders;
 
   const hasActiveFilters = statusFilter !== 'ALL' || searchQuery.trim() !== '';
 
@@ -626,7 +598,7 @@ const formatPaymentMethodFull = (rawMethod) => {
           <RefreshCw className="spinner" size={36} />
           <p>Loading order records...</p>
         </div>
-      ) : orders.length === 0 ? (
+      ) : totalOrders === 0 && !hasActiveFilters ? (
         <div className="empty-state card">
           <ShoppingBag size={48} className="text-muted" />
           <h3>No Orders Placed Yet</h3>
@@ -642,10 +614,11 @@ const formatPaymentMethodFull = (rawMethod) => {
           </button>
         </div>
       ) : (
+        <>
         <div className="table-responsive card inventory-table-card">
           <div className="table-header-strip">
             <span className="table-count-label">
-              Showing&nbsp;<strong>{filteredOrders.length}</strong>&nbsp;of&nbsp;<strong>{orders.length}</strong>&nbsp;orders
+              Showing&nbsp;<strong>{filteredOrders.length}</strong>&nbsp;of&nbsp;<strong>{pageInfo.totalElements}</strong>&nbsp;orders
             </span>
           </div>
 
@@ -673,7 +646,6 @@ const formatPaymentMethodFull = (rawMethod) => {
 
                 const itemsCount = (order.items || []).reduce((acc, item) => acc + (item.quantity || 1), 0);
                 const firstItem = order.items?.[0];
-                const firstProduct = firstItem ? productsMap[firstItem.productId] : null;
 
                 const dateObj = new Date(order.createdAt || Date.now());
                 const formattedDate = dateObj.toLocaleDateString('en-IN', {
@@ -723,8 +695,8 @@ const formatPaymentMethodFull = (rawMethod) => {
                         <span className="items-count-tag">
                           {itemsCount} {itemsCount === 1 ? 'item' : 'items'}
                         </span>
-                        <span className="items-names-preview" title={(order.items || []).map((i) => `${productsMap[i.productId]?.name || `Product #${i.productId}`} (x${i.quantity})`).join(', ')}>
-                          {firstProduct ? firstProduct.name : firstItem ? `Product #${firstItem.productId}` : 'Items'}
+                        <span className="items-names-preview" title={(order.items || []).map((i) => `${i.productName || `Product #${i.productId}`} (x${i.quantity})`).join(', ')}>
+                          {firstItem ? firstItem.productName || `Product #${firstItem.productId}` : 'Items'}
                           {order.items?.length > 1 && ` +${order.items.length - 1} more`}
                         </span>
                       </div>
@@ -780,6 +752,8 @@ const formatPaymentMethodFull = (rawMethod) => {
             </tbody>
           </table>
         </div>
+        <Pagination page={page} totalPages={pageInfo.totalPages} onPageChange={setPage} />
+        </>
       )}
 
       {/* ===================================================
@@ -952,32 +926,19 @@ const formatPaymentMethodFull = (rawMethod) => {
                   </thead>
                   <tbody>
                     {(selectedOrder.items || []).map((item, idx) => {
-                      const product = productsMap[item.productId];
+                      const itemName = item.productName || `Product #${item.productId}`;
 
                       return (
                         <tr key={item.id || idx}>
                           <td>
                             <div className="item-preview-cell">
-                              {product?.imageUrl ? (
-                                <img
-                                  src={product.imageUrl}
-                                  alt={product.name}
-                                  className="item-preview-thumb"
-                                />
-                              ) : (
-                                <div className="item-preview-placeholder">
-                                  <Package size={16} />
-                                </div>
-                              )}
+                              <div className="item-preview-placeholder">
+                                <Package size={16} />
+                              </div>
                               <div className="item-preview-text">
-                                <span className="item-preview-name" title={product?.name || `Product #${item.productId}`}>
-                                  {product?.name || `Product #${item.productId}`}
+                                <span className="item-preview-name" title={itemName}>
+                                  {itemName}
                                 </span>
-                                {product?.category?.name && (
-                                  <span className="item-preview-category text-muted">
-                                    {product.category.name}
-                                  </span>
-                                )}
                               </div>
                             </div>
                           </td>
