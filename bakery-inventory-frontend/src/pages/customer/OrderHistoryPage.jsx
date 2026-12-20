@@ -204,6 +204,9 @@ export const OrderHistoryPage = () => {
     if (payment?.paymentStatus === 'REFUNDED') {
       return 'Payment Refunded';
     }
+    if (payment?.paymentStatus === 'REQUIRES_REFUND') {
+      return 'Refund in Progress';
+    }
     if (payment?.paymentStatus === 'PAID') {
       return `Paid (${formatPaymentMethod(payment.paymentMethod)})`;
     }

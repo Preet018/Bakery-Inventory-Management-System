@@ -425,6 +425,13 @@ const formatPaymentMethodFull = (rawMethod) => {
         </span>
       );
     }
+    if (status === 'REQUIRES_REFUND') {
+      return (
+        <span className="payment-status-badge badge-payment-pending" title={`Refund in progress (${methodLabel})`}>
+          <Clock size={12} /> Refund in Progress ({methodLabel})
+        </span>
+      );
+    }
     if (status === 'FAILED') {
       return (
         <span className="payment-status-badge badge-payment-failed" title={`Method: ${methodLabel}`}>

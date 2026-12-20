@@ -13,6 +13,11 @@ export const authService = {
     return response.data; // LoginResponse: { accessToken, tokenType, expiresIn, username, role }
   },
 
+  // Sign out on the server: revokes the refresh-token cookie and the current access token
+  logout: async () => {
+    await axiosInstance.post('/api/auth/logout');
+  },
+
   // Register new customer account (initiates pending registration & sends OTP)
   register: async (userData) => {
     // userData = { username, email, password }

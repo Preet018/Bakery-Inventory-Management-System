@@ -131,6 +131,8 @@ export function getErrorMessage(
         return 'A conflict occurred with the current state of the resource.';
       case 422:
         return 'Validation failed for the submitted information.';
+      case 429:
+        return 'Too many attempts. Please wait a moment and try again.';
       case 500:
       case 502:
       case 503:

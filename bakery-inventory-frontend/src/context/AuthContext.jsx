@@ -2,6 +2,8 @@ import React, { createContext, useContext, useState, useEffect } from 'react';
 
 // CHANGE: Centralized role normalization and JWT parser helpers
 import { normalizeRole, parseJwt } from '../utils/authUtils';
+import { renewSession } from '../api/axiosInstance';
+import { authService } from '../services/authService';
 
 const AuthContext = createContext(null);
 
@@ -17,11 +19,12 @@ export const AuthProvider = ({ children }) => {
       return { token: null, user: null };
     }
 
-    // Decode token to verify integrity and expiration
+    // Decode token to verify integrity. An expired access token is kept: the refresh-token cookie
+    // can renew it (see the effect below), and the session ends only if that fails.
     const decoded = parseJwt(savedToken);
 
-    // If token is malformed or expired, clear session immediately
-    if (!decoded || (decoded.exp && decoded.exp * 1000 < Date.now())) {
+    // If token is malformed, clear session immediately
+    if (!decoded) {
       localStorage.removeItem('bakery_token');
       localStorage.removeItem('bakery_user');
       return { token: null, user: null };
@@ -72,8 +75,8 @@ export const AuthProvider = ({ children }) => {
     });
   };
 
-  // CHANGE: Centralized logout clearing all authentication tokens and state
-  const logoutUser = () => {
+  // Clears this browser's session without contacting the server.
+  const clearSession = () => {
     localStorage.removeItem('bakery_token');
     localStorage.removeItem('bakery_user');
 
@@ -83,17 +86,44 @@ export const AuthProvider = ({ children }) => {
     });
   };
 
-  // CHANGE: Handle session expiration dispatched globally by Axios interceptor
+  // CHANGE: Centralized logout clearing all authentication tokens and state.
+  // The server is told too, so it revokes the refresh token and this access token.
+  const logoutUser = () => {
+    if (localStorage.getItem('bakery_token')) {
+      authService.logout().catch(() => {});
+    }
+    clearSession();
+  };
+
+  // CHANGE: Handle session expiration and renewal dispatched globally by the Axios interceptor
   useEffect(() => {
     const handleSessionExpired = () => {
-      logoutUser();
+      clearSession();
+    };
+    const handleSessionRenewed = (event) => {
+      loginUser(event.detail);
     };
 
     window.addEventListener('bakery:session-expired', handleSessionExpired);
+    window.addEventListener('bakery:session-renewed', handleSessionRenewed);
 
     return () => {
       window.removeEventListener('bakery:session-expired', handleSessionExpired);
+      window.removeEventListener('bakery:session-renewed', handleSessionRenewed);
     };
+  }, []);
+
+  // A session restored with an expired access token is renewed once on load, or ended if it cannot be.
+  useEffect(() => {
+    const savedToken = localStorage.getItem('bakery_token');
+    const exp = parseJwt(savedToken)?.exp;
+    if (savedToken && exp && exp * 1000 < Date.now()) {
+      renewSession().then((renewedToken) => {
+        if (!renewedToken) {
+          clearSession();
+        }
+      });
+    }
   }, []);
 
   const token = authState.token;

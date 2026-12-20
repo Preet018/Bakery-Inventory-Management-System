@@ -205,6 +205,7 @@ export const OrderDetailPage = () => {
   const payment = order.payment;
   const isPaid = payment?.paymentStatus === 'PAID';
   const isRefunded = payment?.paymentStatus === 'REFUNDED';
+  const isRefundPending = payment?.paymentStatus === 'REQUIRES_REFUND';
 
   const formatPaymentMethod = (m) => {
     const raw = (m || 'CREDIT_CARD').toUpperCase();
@@ -371,6 +372,10 @@ export const OrderDetailPage = () => {
               <span className="payment-status-badge badge-payment-success">
                 <CheckCircle2 size={12} /> Paid ({formatPaymentMethod(payment?.paymentMethod)})
               </span>
+            ) : isRefundPending ? (
+              <span className="payment-status-badge badge-payment-pending">
+                <Clock size={12} /> Refund in Progress
+              </span>
             ) : (
               <span className="payment-status-badge badge-payment-pending">
                 <Clock size={12} /> Pending Payment
@@ -530,7 +535,7 @@ export const OrderDetailPage = () => {
               <div className="invoice-panel-detail-row">
                 <span className="invoice-detail-label">Payment Status:</span>
                 <span className="invoice-detail-val">
-                  {isRefunded ? 'Fully Refunded' : isPaid ? 'Paid & Verified' : 'Pending'}
+                  {isRefunded ? 'Fully Refunded' : isPaid ? 'Paid & Verified' : isRefundPending ? 'Refund in Progress' : 'Pending'}
                 </span>
               </div>
             </div>
