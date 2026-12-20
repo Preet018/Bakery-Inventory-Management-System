@@ -6244,6 +6244,25 @@ body.modal-open {
   top: 1.5rem;
 }
 
+@media (max-width: 1024px) {
+  /* One column from here down (see .checkout-grid): a sticky summary would slide over the form while
+     scrolling. The earlier 960px rule meant this but is overridden by the base rule above it. */
+  .checkout-summary-column {
+    position: static;
+  }
+
+  /* minmax(0, 1fr) and min-width: 0 keep the single column at the screen's width instead of growing
+     with its widest content, which made the page scroll sideways on phones */
+  .checkout-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .checkout-summary-column,
+  .checkout-form-column {
+    min-width: 0;
+  }
+}
+
 .checkout-summary-card {
   background: white;
   border: 1.5px solid var(--color-border);
@@ -6567,6 +6586,19 @@ body.modal-open {
   font-weight: 700;
   color: var(--color-dark);
   margin: 0;
+}
+
+@media (max-width: 640px) {
+  /* On phones the title and subtitle wrap to several lines; keep the step number beside the title
+     instead of drifting down to the middle of the block */
+  .step-badge-title {
+    align-items: flex-start;
+  }
+
+  /* lets "Manage in Account" move below the title instead of squeezing it to one word per line */
+  .step-card-header {
+    flex-wrap: wrap;
+  }
 }
 
 .step-subtitle {
@@ -7057,7 +7089,8 @@ body.modal-open {
 
 .order-stepper {
   display: flex;
-  align-items: center;
+  /* top-aligned so every circle stays on the connector line when a label wraps to more lines */
+  align-items: flex-start;
   justify-content: space-between;
   position: relative;
 }
@@ -7392,6 +7425,7 @@ body.modal-open {
 @media (max-width: 600px) {
   .order-stepper {
     flex-direction: column;
+    align-items: center;
     gap: 1rem;
   }
 
@@ -8660,7 +8694,8 @@ body.modal-open {
 
 .invoice-stepper-track {
   display: flex;
-  align-items: center;
+  /* top-aligned so every circle stays on the connector line when a label wraps to more lines */
+  align-items: flex-start;
   justify-content: space-between;
   position: relative;
   margin-top: 0.5rem;
@@ -8730,6 +8765,17 @@ body.modal-open {
   height: 100%;
   background: #10B981;
   transition: width 0.4s ease;
+}
+
+@media (max-width: 640px) {
+  /* Phone label size, placed after the base rule so it takes effect (the earlier phone rule is
+     overridden by it); words wrap whole instead of breaking mid-word ("Confirme-d") */
+  .invoice-step-label {
+    font-size: 0.68rem;
+    word-break: normal;
+    overflow-wrap: normal;
+    padding: 0 2px; /* keeps neighbouring labels from touching on narrow phones */
+  }
 }
 
 /* Main Invoice Paper Card */
@@ -8851,8 +8897,18 @@ body.modal-open {
 }
 
 @media (max-width: 860px) {
+  /* minmax(0, 1fr) and min-width: 0 let the column shrink to the screen instead of growing with the
+     items table, which then scrolls inside its card on phones like the other tables */
   .invoice-body-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .invoice-items-col {
+    min-width: 0;
+  }
+
+  .invoice-items-card {
+    overflow-x: auto;
   }
 }
 
