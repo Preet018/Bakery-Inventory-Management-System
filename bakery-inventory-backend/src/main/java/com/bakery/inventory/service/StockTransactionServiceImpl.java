@@ -28,6 +28,8 @@ public class StockTransactionServiceImpl implements StockTransactionService {
                 filter.type(),
                 filter.from() == null ? null : filter.from().atStartOfDay(ZoneOffset.UTC).toInstant(),
                 filter.to() == null ? null : filter.to().plusDays(1).atStartOfDay(ZoneOffset.UTC).toInstant(),
+                SearchText.text(filter.q()),
+                SearchText.id(filter.q()),
                 pageable
         ).map(this::mapToResponse);
     }

@@ -2,6 +2,7 @@ package com.bakery.inventory.service;
 
 import com.bakery.inventory.TestFixtures;
 import com.bakery.inventory.dto.customerorder.CustomerOrderResponse;
+import com.bakery.inventory.dto.inventory.StockLevel;
 import com.bakery.inventory.dto.orderitem.OrderItemRequest;
 import com.bakery.inventory.dto.stocktransaction.StockTransactionFilter;
 import com.bakery.inventory.entity.OrderStatus;
@@ -15,10 +16,12 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.function.Supplier;
 
@@ -82,11 +85,14 @@ class QueryCountIntegrationTest {
         placeOrders(customer, first, second, 8);
 
         // orders with user and payment + count + all their items with products
-        assertEquals(3, statementsFor(() -> customerOrderService.searchOrders(null, userId, ONE)));
-        assertEquals(3, statementsFor(() -> customerOrderService.searchOrders(null, null, ONE)));
+        assertEquals(3, statementsFor(() -> customerOrderService.searchOrders(null, userId, null, ONE)));
+        assertEquals(3, statementsFor(() -> customerOrderService.searchOrders(null, null, null, ONE)));
         assertEquals(3, statementsFor(() -> customerOrderService.getMyOrders(userId, ONE)));
+        assertEquals(3, statementsFor(() -> customerOrderService.searchOrders(
+                List.of(OrderStatus.PLACED, OrderStatus.PENDING_PAYMENT), null, first.getName(), ONE)));
+        assertEquals(1, statementsFor(() -> customerOrderService.countOrdersByStatus(first.getName())));
 
-        var page = customerOrderService.searchOrders(null, userId, PageRequest.of(0, 5));
+        var page = customerOrderService.searchOrders(null, userId, null, PageRequest.of(0, 5));
         assertEquals(5, page.getContent().size());
         assertEquals(8, page.getTotalElements());
         assertNotNull(page.getContent().getFirst().getPayment());
@@ -94,7 +100,7 @@ class QueryCountIntegrationTest {
 
         // The customer's own list leaves out the four unpaid checkouts.
         assertEquals(4, customerOrderService.getMyOrders(userId, PageRequest.of(0, 20)).getTotalElements());
-        assertEquals(4, customerOrderService.searchOrders(OrderStatus.PENDING_PAYMENT, userId, PageRequest.of(0, 20)).getTotalElements());
+        assertEquals(4, customerOrderService.searchOrders(List.of(OrderStatus.PENDING_PAYMENT), userId, null, PageRequest.of(0, 20)).getTotalElements());
     }
 
     @Test
@@ -111,14 +117,19 @@ class QueryCountIntegrationTest {
         assertEquals(3, statementsFor(() -> inventoryService.getAllInventory(ONE)));
         assertEquals(3, statementsFor(() -> inventoryService.getLowStockProducts(ONE)));
         assertEquals(3, statementsFor(() -> inventoryService.getOutOfStockProducts(ONE)));
+        assertEquals(3, statementsFor(() -> inventoryService.searchInventory(null, "it-product", StockLevel.OK, ONE)));
+        assertEquals(1, statementsFor(() -> inventoryService.summarizeInventory(null, "it-product")));
 
         // transactions with products + count
         assertEquals(2, statementsFor(() -> stockTransactionService.searchTransactions(ANY_TRANSACTION, ONE)));
+        assertEquals(2, statementsFor(() -> stockTransactionService.searchTransactions(
+                new StockTransactionFilter(null, null, null, null, null, null, "it-product"),
+                PageRequest.of(0, 1, Sort.by("inventory.product.name")))));
 
         assertTrue(statementsFor(() -> userAccountService.getInventoryManagers(ONE)) <= 2);
     }
 
-    private static final StockTransactionFilter ANY_TRANSACTION = new StockTransactionFilter(null, null, null, null, null, null);
+    private static final StockTransactionFilter ANY_TRANSACTION = new StockTransactionFilter(null, null, null, null, null, null, null);
 
     @Test
     void filtersNarrowTheResults() {
@@ -135,7 +146,7 @@ class QueryCountIntegrationTest {
                 .anyMatch(row -> row.getProductId().equals(soldOut.getId())));
 
         var sales = stockTransactionService.searchTransactions(
-                new StockTransactionFilter(product.getId(), null, null, StockTransactionType.SALE, LocalDate.now(), LocalDate.now()),
+                new StockTransactionFilter(product.getId(), null, null, StockTransactionType.SALE, LocalDate.now(ZoneOffset.UTC), LocalDate.now(ZoneOffset.UTC), null),
                 PageRequest.of(0, 20));
         assertEquals(1, sales.getTotalElements());
         assertEquals(product.getName(), sales.getContent().getFirst().getProductName());

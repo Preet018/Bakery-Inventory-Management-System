@@ -31,13 +31,57 @@ public interface InventoryRepository extends JpaRepository<Inventory, Integer> {
                   AND oi.order.expiresAt > :now
             ), 0)""";
 
-    @Query(value = "SELECT i FROM Inventory i WHERE " + AVAILABLE + " <= i.minimumStock",
-            countQuery = "SELECT COUNT(i) FROM Inventory i WHERE " + AVAILABLE + " <= i.minimumStock")
+    // Rows are listed with their product and category, so both are fetched in the same query.
+    String WITH_PRODUCT = "SELECT i FROM Inventory i JOIN FETCH i.product p JOIN FETCH p.category c ";
+    String COUNT_WITH_PRODUCT = "SELECT COUNT(i) FROM Inventory i JOIN i.product p JOIN p.category c ";
+
+    @Query(value = WITH_PRODUCT + "WHERE " + AVAILABLE + " <= i.minimumStock",
+            countQuery = COUNT_WITH_PRODUCT + "WHERE " + AVAILABLE + " <= i.minimumStock")
     Page<Inventory> findLowStock(@Param("now") Instant now, Pageable pageable);
 
-    @Query(value = "SELECT i FROM Inventory i WHERE " + AVAILABLE + " <= 0",
-            countQuery = "SELECT COUNT(i) FROM Inventory i WHERE " + AVAILABLE + " <= 0")
+    @Query(value = WITH_PRODUCT + "WHERE " + AVAILABLE + " <= 0",
+            countQuery = COUNT_WITH_PRODUCT + "WHERE " + AVAILABLE + " <= 0")
     Page<Inventory> findOutOfStock(@Param("now") Instant now, Pageable pageable);
+
+    /** Category and text (product number, product name or category name); null means any. */
+    String MATCHING = """
+            WHERE (:categoryId IS NULL OR c.id = :categoryId)
+              AND (:text IS NULL
+                   OR p.id = :textId
+                   OR LOWER(p.name) LIKE LOWER(CONCAT('%', :text, '%'))
+                   OR LOWER(c.name) LIKE LOWER(CONCAT('%', :text, '%')))
+            """;
+
+    /** Same bands as StockLevel; a null level means any. */
+    String AT_LEVEL = " AND (:level IS NULL"
+            + " OR (:level = 'OUT' AND " + AVAILABLE + " <= 0)"
+            + " OR (:level = 'LOW' AND " + AVAILABLE + " > 0 AND " + AVAILABLE + " <= i.minimumStock)"
+            + " OR (:level = 'OK' AND " + AVAILABLE + " > i.minimumStock))";
+
+    @Query(value = WITH_PRODUCT + MATCHING + AT_LEVEL,
+            countQuery = COUNT_WITH_PRODUCT + MATCHING + AT_LEVEL)
+    Page<Inventory> search(@Param("categoryId") Integer categoryId,
+                           @Param("text") String text,
+                           @Param("textId") Integer textId,
+                           @Param("level") String level,
+                           @Param("now") Instant now,
+                           Pageable pageable);
+
+    /** One row of numbers per matching product, totalled by the caller. */
+    @Query("SELECT i.quantity AS quantity, i.minimumStock AS minimumStock, " + AVAILABLE + " AS available "
+            + "FROM Inventory i JOIN i.product p JOIN p.category c " + MATCHING)
+    List<StockFigures> stockFigures(@Param("categoryId") Integer categoryId,
+                                    @Param("text") String text,
+                                    @Param("textId") Integer textId,
+                                    @Param("now") Instant now);
+
+    interface StockFigures {
+        int getQuantity();
+
+        int getMinimumStock();
+
+        int getAvailable();
+    }
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("""

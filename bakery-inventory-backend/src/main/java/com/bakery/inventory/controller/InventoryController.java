@@ -25,11 +25,24 @@ public class InventoryController {
 
     private final InventoryService inventoryService;
 
+    /** All filters optional: ?categoryId=2&q=croissant&stock=LOW (stock is OUT, LOW or OK; LOW leaves out OUT). */
     @GetMapping
-    public ResponseEntity<PagedModel<InventoryResponse>> getAllInventory(@PageableDefault(sort = "id") Pageable pageable) {
+    public ResponseEntity<PagedModel<InventoryResponse>> searchInventory(
+            @RequestParam(required = false) @Positive(message = "Category ID must be positive") Integer categoryId,
+            @RequestParam(required = false) String q,
+            @RequestParam(required = false) StockLevel stock,
+            @PageableDefault(sort = "id") Pageable pageable) {
         return ResponseEntity.ok(new PagedModel<>(
-                inventoryService.getAllInventory(Paging.allowSortBy(pageable, INVENTORY_SORTS))
+                inventoryService.searchInventory(categoryId, q, stock, Paging.allowSortBy(pageable, INVENTORY_SORTS))
         ));
+    }
+
+    /** Counts and unit totals over everything matching the same categoryId and q, for the KPI cards and tabs. */
+    @GetMapping("/summary")
+    public ResponseEntity<InventorySummaryResponse> summarizeInventory(
+            @RequestParam(required = false) @Positive(message = "Category ID must be positive") Integer categoryId,
+            @RequestParam(required = false) String q) {
+        return ResponseEntity.ok(inventoryService.summarizeInventory(categoryId, q));
     }
 
     @GetMapping("/{productId}")

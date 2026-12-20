@@ -5,6 +5,7 @@ import com.bakery.inventory.dto.inventory.InventoryResponse;
 import com.bakery.inventory.dto.inventory.StockAdjustmentRequest;
 import com.bakery.inventory.dto.inventory.StockDamageRequest;
 import com.bakery.inventory.dto.inventory.StockPurchaseRequest;
+import com.bakery.inventory.entity.Category;
 import com.bakery.inventory.entity.Inventory;
 import com.bakery.inventory.entity.Product;
 import com.bakery.inventory.entity.StockTransaction;
@@ -58,6 +59,11 @@ class InventoryServiceImplTest {
     ) {
         Product product = new Product();
         product.setId(productId);
+        product.setName("Croissant");
+        Category category = new Category();
+        category.setId(1);
+        category.setName("Pastries");
+        product.setCategory(category);
 
         Inventory inventory = new Inventory();
         inventory.setId(1);

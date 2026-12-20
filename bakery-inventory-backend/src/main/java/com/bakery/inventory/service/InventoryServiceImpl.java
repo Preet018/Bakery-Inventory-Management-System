@@ -36,6 +36,7 @@ public class InventoryServiceImpl implements InventoryService {
 
 
     @Override
+    @Transactional(readOnly = true)
     public InventoryResponse getInventoryByProductId(Integer productId) {
         Inventory inventory = getInventory(productId);
 
@@ -44,7 +45,39 @@ public class InventoryServiceImpl implements InventoryService {
 
     @Override
     public Page<InventoryResponse> getAllInventory(Pageable pageable) {
-        return mapPage(inventoryRepository.findAll(pageable));
+        return searchInventory(null, null, null, pageable);
+    }
+
+    @Override
+    public Page<InventoryResponse> searchInventory(Integer categoryId, String text, StockLevel level, Pageable pageable) {
+        return mapPage(inventoryRepository.search(
+                categoryId,
+                SearchText.text(text),
+                SearchText.id(text),
+                level == null ? null : level.name(),
+                clock.instant(),
+                pageable
+        ));
+    }
+
+    @Override
+    public InventorySummaryResponse summarizeInventory(Integer categoryId, String text) {
+        long items = 0, out = 0, low = 0, totalUnits = 0, availableUnits = 0;
+
+        for (InventoryRepository.StockFigures row : inventoryRepository.stockFigures(
+                categoryId, SearchText.text(text), SearchText.id(text), clock.instant())) {
+            int available = Math.max(0, row.getAvailable());
+            items++;
+            totalUnits += row.getQuantity();
+            availableUnits += available;
+            if (available <= 0) {
+                out++;
+            } else if (available <= row.getMinimumStock()) {
+                low++;
+            }
+        }
+
+        return new InventorySummaryResponse(items, out, low, items - out - low, totalUnits, availableUnits);
     }
 
     @Override
@@ -94,6 +127,7 @@ public class InventoryServiceImpl implements InventoryService {
     }
 
     @Override
+    @Transactional
     public InventoryResponse updateMinimumStock(Integer productId, MinimumStockUpdateRequest request) {
         Inventory inventory = getInventory(productId);
 
@@ -257,6 +291,9 @@ public class InventoryServiceImpl implements InventoryService {
         return new InventoryResponse(
                 inventory.getId(),
                 inventory.getProduct().getId(),
+                inventory.getProduct().getName(),
+                inventory.getProduct().getCategory().getId(),
+                inventory.getProduct().getCategory().getName(),
                 inventory.getQuantity(),
                 held,
                 availableQuantity,

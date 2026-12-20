@@ -21,13 +21,18 @@ import org.springframework.web.bind.annotation.RestController;
 public class StockTransactionController {
     private final StockTransactionService stockTransactionService;
 
-    /** e.g. ?productId=3&type=SALE&from=2026-12-01&to=2026-12-31&page=0&size=50 */
+    /**
+     * e.g. ?productId=3&type=SALE&from=2026-12-01&to=2026-12-31&q=croissant&sort=productName&page=0&size=50.
+     * {@code productName} is the one sort key that is not a field of the transaction itself.
+     */
     @GetMapping
     public ResponseEntity<PagedModel<StockTransactionResponse>> searchTransactions(
             StockTransactionFilter filter,
             @PageableDefault(size = 50, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
+        Pageable checked = Paging.allowSortBy(pageable, "id", "createdAt", "quantity", "type", "productName");
+
         return ResponseEntity.ok(new PagedModel<>(
-                stockTransactionService.searchTransactions(filter, Paging.allowSortBy(pageable, "id", "createdAt", "quantity", "type"))
+                stockTransactionService.searchTransactions(filter, Paging.renameSort(checked, "productName", "inventory.product.name"))
         ));
     }
 }

@@ -26,6 +26,9 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.EnumMap;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -195,14 +198,34 @@ public class CustomerOrderServiceImpl implements CustomerOrderService {
 
         @Override
         @Transactional(readOnly = true)
-        public Page<CustomerOrderResponse> searchOrders(OrderStatus status, Integer userId, Pageable pageable) {
-                return mapPage(customerOrderRepository.search(status, userId, true, pageable));
+        public Page<CustomerOrderResponse> searchOrders(Collection<OrderStatus> statuses, Integer userId, String text, Pageable pageable) {
+                Collection<OrderStatus> wanted = statuses == null || statuses.isEmpty() ? EnumSet.allOf(OrderStatus.class) : statuses;
+
+                return mapPage(customerOrderRepository.search(
+                        wanted, userId, true, SearchText.text(text), SearchText.id(text), pageable
+                ));
+        }
+
+        @Override
+        @Transactional(readOnly = true)
+        public Map<OrderStatus, Long> countOrdersByStatus(String text) {
+                Map<OrderStatus, Long> counts = new EnumMap<>(OrderStatus.class);
+                for (OrderStatus status : OrderStatus.values()) {
+                        counts.put(status, 0L);
+                }
+
+                customerOrderRepository.countByStatusMatching(SearchText.text(text), SearchText.id(text))
+                        .forEach(row -> counts.put(row.getStatus(), row.getCount()));
+
+                return counts;
         }
 
         @Override
         @Transactional(readOnly = true)
         public Page<CustomerOrderResponse> getMyOrders(Integer userId, Pageable pageable) {
-                return mapPage(customerOrderRepository.search(null, userId, false, pageable));
+                return mapPage(customerOrderRepository.search(
+                        EnumSet.allOf(OrderStatus.class), userId, false, null, null, pageable
+                ));
         }
 
         @Override

@@ -1,6 +1,7 @@
 package com.bakery.inventory.controller;
 
 import com.bakery.inventory.exception.BadRequestException;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 
@@ -24,6 +25,19 @@ final class Paging {
         }
 
         return pageable;
+    }
+
+    /** Swaps a public sort key for the entity path behind it, keeping direction and order. */
+    static Pageable renameSort(Pageable pageable, String from, String to) {
+        if (pageable.getSort().getOrderFor(from) == null) {
+            return pageable;
+        }
+
+        Sort renamed = Sort.by(pageable.getSort().stream()
+                .map(order -> order.getProperty().equals(from) ? order.withProperty(to) : order)
+                .toList());
+
+        return PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), renamed);
     }
 
     /** Blank search text means no filter. */

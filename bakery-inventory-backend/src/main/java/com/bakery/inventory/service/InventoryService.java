@@ -11,6 +11,11 @@ public interface InventoryService {
 
     Page<InventoryResponse> getAllInventory(Pageable pageable);
 
+    /** Null filters mean any; text matches the product number, product name or category name. */
+    Page<InventoryResponse> searchInventory(Integer categoryId, String text, StockLevel level, Pageable pageable);
+
+    InventorySummaryResponse summarizeInventory(Integer categoryId, String text);
+
     InventoryResponse purchaseStock(Integer productId, StockPurchaseRequest request);
 
     InventoryResponse returnStock(Integer productId, SupplierReturnRequest request);

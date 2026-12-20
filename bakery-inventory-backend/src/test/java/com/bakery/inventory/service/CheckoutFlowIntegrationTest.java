@@ -181,7 +181,7 @@ class CheckoutFlowIntegrationTest {
         assertEquals(3, stock(product));
         assertEquals(PaymentStatus.REFUNDED, paymentRepository.findByOrderId(paid.getId()).orElseThrow().getPaymentStatus());
         var restock = stockTransactionService.searchTransactions(
-                new StockTransactionFilter(null, null, paid.getId(), StockTransactionType.CANCEL, null, null),
+                new StockTransactionFilter(null, null, paid.getId(), StockTransactionType.CANCEL, null, null, null),
                 PageRequest.of(0, 10));
         assertEquals(1, restock.getTotalElements());
         assertEquals(2, restock.getContent().getFirst().getQuantity());

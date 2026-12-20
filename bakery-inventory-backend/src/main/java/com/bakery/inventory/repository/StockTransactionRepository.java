@@ -25,6 +25,10 @@ public interface StockTransactionRepository extends JpaRepository<StockTransacti
               AND (:type IS NULL OR t.type = :type)
               AND (:from IS NULL OR t.createdAt >= :from)
               AND (:to IS NULL OR t.createdAt < :to)
+              AND (:text IS NULL
+                   OR t.id = :textId
+                   OR LOWER(t.inventory.product.name) LIKE LOWER(CONCAT('%', :text, '%'))
+                   OR LOWER(t.reason) LIKE LOWER(CONCAT('%', :text, '%')))
             """)
     Page<StockTransaction> search(@Param("productId") Integer productId,
                                   @Param("categoryId") Integer categoryId,
@@ -32,5 +36,7 @@ public interface StockTransactionRepository extends JpaRepository<StockTransacti
                                   @Param("type") StockTransactionType type,
                                   @Param("from") Instant from,
                                   @Param("to") Instant to,
+                                  @Param("text") String text,
+                                  @Param("textId") Integer textId,
                                   Pageable pageable);
 }
