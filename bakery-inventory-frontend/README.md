@@ -1,10 +1,21 @@
+<div align="center">
+
+<img src="src/assets/artisan-baecurry.png" alt="Artisan BaeCurry logo" width="80" />
+
 # Artisan BaeCurry · Frontend
 
 The React app for [Artisan BaeCurry](../README.md): the customer storefront and the back office for
-inventory managers and the admin. It talks to the Spring Boot API in
-[`bakery-inventory-backend`](../bakery-inventory-backend).
+inventory managers and the admin.
 
-**Stack:** React 19 · React Router 7 · Axios · Vite 8 · Lucide icons · Oxlint
+![React](https://img.shields.io/badge/React-19-149ECA?style=for-the-badge&logo=react&logoColor=white)
+![Vite](https://img.shields.io/badge/Vite-8-646CFF?style=for-the-badge&logo=vite&logoColor=white)
+![React Router](https://img.shields.io/badge/React_Router-7-CA4245?style=for-the-badge&logo=reactrouter&logoColor=white)
+![Axios](https://img.shields.io/badge/Axios-1-5A29E4?style=for-the-badge&logo=axios&logoColor=white)
+
+</div>
+
+It talks to the Spring Boot API in [`bakery-inventory-backend`](../bakery-inventory-backend).
+Also uses Lucide icons, and Oxlint for linting.
 
 ---
 
