@@ -1,16 +1,125 @@
-# React + Vite
+# Artisan BaeCurry · Frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+The React app for [Artisan BaeCurry](../README.md): the customer storefront and the back office for
+inventory managers and the admin. It talks to the Spring Boot API in
+[`bakery-inventory-backend`](../bakery-inventory-backend).
 
-Currently, two official plugins are available:
+**Stack:** React 19 · React Router 7 · Axios · Vite 8 · Lucide icons · Oxlint
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+---
 
-## React Compiler
+## Getting started
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+**Requirements**
+- Node.js 20.19+ or 22.12+ (required by Vite 8)
+- The backend running on `http://localhost:8080` (see the [main README](../README.md#-getting-started))
 
-## Expanding the Oxlint configuration
+```bash
+cp .env.example .env        # add your Razorpay key id and Google Maps key
+npm install
+npm run dev                 # http://localhost:5173
+```
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and Oxlint's TypeScript related rules in your project.
+The backend allows `http://localhost:5173` and `http://127.0.0.1:5173` by default. If you serve the
+app anywhere else, add that origin to the backend's `CORS_ALLOWED_ORIGINS`.
+
+### Scripts
+
+| Command | What it does |
+|---|---|
+| `npm run dev` | Start the dev server with hot reload |
+| `npm run build` | Production build into `dist/` |
+| `npm run preview` | Serve the production build locally |
+| `npm run lint` | Lint with Oxlint |
+
+### Environment variables
+
+| Variable | Purpose |
+|---|---|
+| `VITE_API_BASE_URL` | Backend URL, without a trailing slash. Defaults to `http://localhost:8080` |
+| `VITE_RAZORPAY_KEY_ID` | Razorpay key id. A fallback: the backend also returns it with each payment |
+| `VITE_GOOGLE_MAPS_API_KEY` | Address search and the map pin when saving a delivery address |
+
+---
+
+## Pages and who can open them
+
+| Path | Page | Who |
+|---|---|---|
+| `/` | Home: storefront with search, category filters and pages of products | Everyone |
+| `/products/:id` | Product detail | Everyone |
+| `/cart` | Cart | Everyone |
+| `/login` · `/login/customer` · `/login/manager` · `/login/admin` | Sign in by role | Everyone |
+| `/register` · `/verify-email` | Sign up and confirm the emailed code | Everyone |
+| `/checkout` | Address, contact and Razorpay payment | Customer |
+| `/customer/orders` · `/customer/orders/:id` | Order history and invoice | Customer, admin |
+| `/account` | Profile, saved addresses, password, account deletion | Any signed-in user |
+| `/inventory/dashboard` | Operations dashboard | Inventory manager |
+| `/inventory/orders` · `/admin/orders` | Orders: search, status tabs, fulfilment | Inventory manager, admin |
+| `/inventory/manage` | Stock levels and stock operations | Inventory manager, admin |
+| `/inventory/history` | Stock movement history | Inventory manager, admin |
+| `/inventory/suppliers` | Suppliers | Inventory manager, admin |
+| `/admin` | Admin overview | Admin |
+| `/admin/products` · `/admin/categories` · `/admin/users` | Catalogue and staff management | Admin |
+
+Only inventory managers can move an order through its statuses; the admin sees the status and can
+cancel. The server enforces every role rule; the frontend only hides what a role can't use.
+
+---
+
+## How it talks to the backend
+
+**One Axios instance** ([`src/api/axiosInstance.js`](src/api/axiosInstance.js)) handles every request:
+- adds the access token as `Authorization: Bearer …`
+- sends the httpOnly refresh-token cookie (`withCredentials`), which page scripts can't read
+- renews the access token shortly before it expires, and on a `401` renews once and retries the request
+- shares one renewal between parallel requests, since each refresh token works only once
+- signs the user out only when renewal fails, and turns API errors into readable messages
+
+**Services** ([`src/services`](src/services)) wrap the endpoints, one file per area (orders, products,
+inventory, suppliers and so on). Pages call services, never Axios directly.
+
+**Paged lists.** The backend returns `{ content, page }` for every list.
+[`src/utils/paging.js`](src/utils/paging.js) builds the query (`page`, `size`, `sort`, filters; arrays
+become repeated parameters such as `status=PLACED&status=PENDING_PAYMENT`) and reads the response.
+Search boxes and filters run on the server, with a short pause after typing, and
+[`Pagination`](src/components/common/Pagination.jsx) shows Previous / Page X of Y / Next when there is
+more than one page.
+
+**State**
+- [`AuthContext`](src/context/AuthContext.jsx): the signed-in user and role. The access token is kept
+  in `localStorage` (`bakery_token`, `bakery_user`); a reload with an expired token renews it.
+- [`CartContext`](src/context/CartContext.jsx): the cart in `localStorage` (`bakery_cart`). It
+  re-checks price and stock for just its own products (`/api/products?ids=…`) and adjusts quantities
+  to what is available.
+
+**Payments.** Checkout creates the order (which holds the stock for 15 minutes), loads Razorpay
+Checkout on demand, then asks the backend to verify the payment signature.
+
+**Images.** Product photos are served by the backend from `/images/products/…`.
+
+---
+
+## Project structure
+
+```text
+src/
+├── api/           Axios instance: auth header, session renewal, error messages
+├── assets/        logo and images
+├── components/
+│   ├── address/   address form and Google Maps location picker
+│   ├── auth/      role sign-in form, password reset
+│   ├── common/    navbar, footer, pagination, protected route, select, error boundary
+│   └── products/  product card
+├── context/       auth and cart state
+├── hooks/         useProductCatalog: the storefront's server-side search and paging
+├── pages/
+│   ├── public/    home, product detail, sign in, sign up, email verification
+│   ├── customer/  cart, checkout, orders, account
+│   ├── inventory/ dashboard, stock, stock history, suppliers
+│   └── admin/     overview, orders, products, categories, users
+├── services/      one module per API area
+├── utils/         API errors, roles, paging helpers
+├── App.jsx        routes and role guards
+└── index.css      all styles
+```
