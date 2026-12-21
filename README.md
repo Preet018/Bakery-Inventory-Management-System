@@ -278,6 +278,30 @@ SQL snapshot in [`Database/db_bakery-inventory.sql`](Database/db_bakery-inventor
 the backend creates the real schema through Flyway).
 </details>
 
+<details>
+<summary><b>Resetting the development database</b></summary>
+<br />
+
+Let Flyway build the schema; never create the tables yourself.
+
+1. Stop the backend, then drop the database:
+   ```bash
+   mysql -u <user> -p -e "DROP DATABASE bakery_inventory;"
+   ```
+2. Start the backend once. Flyway recreates `bakery_inventory` and applies every migration (V1–V7),
+   and the admin account is created from `ADMIN_USERNAME`, `ADMIN_EMAIL` and `ADMIN_PASSWORD`.
+3. Optionally load the sample data (see above):
+   ```bash
+   mysql -u <user> -p < Database/dummy_data.sql
+   ```
+   This replaces the admin account with the sample one listed at the top of the file.
+
+> [!WARNING]
+> Don't build the database with `Database/db_bakery-inventory.sql`. Flyway would find tables with no
+> migration history, treat them as the original V1 schema and fail while re-applying V2–V7
+> (`Unknown table 'bakery_inventory.otp_verification'`). If that happens, follow the steps above.
+</details>
+
 ---
 
 ## ⚙️ Configuration
