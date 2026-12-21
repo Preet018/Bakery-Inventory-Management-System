@@ -1,5 +1,13 @@
 USE bakery_inventory;
 
+-- Run this after the backend has started once, so Flyway (V1-V7) has created the schema.
+-- Short-lived data (OTP codes, pending sign-ups, refresh tokens, rate limits) lives in Redis,
+-- so there is nothing to seed for it here.
+--
+-- All timestamps are UTC, as the app stores them since V6 (India time minus 5:30).
+-- The session time zone is set to UTC so column defaults (CURRENT_TIMESTAMP) are UTC too.
+SET time_zone = '+00:00';
+
 
 -- =========================================================
 -- CLEAN EXISTING DATA
@@ -19,7 +27,6 @@ TRUNCATE TABLE product;
 TRUNCATE TABLE supplier;
 TRUNCATE TABLE category;
 TRUNCATE TABLE saved_address;
-TRUNCATE TABLE otp_verification;
 TRUNCATE TABLE user_account;
 TRUNCATE TABLE role;
 
@@ -40,8 +47,8 @@ VALUES
 -- =========================================================
 -- 2. USER ACCOUNTS
 -- =========================================================
--- CHANGE: Exactly 3 users as requested.
--- CHANGE: email_verified intentionally FALSE for all users.
+-- Four users: one per role, plus 'ghost', an inventory manager whose email
+-- was never verified (email_verified = FALSE).
 --
 -- Passwords:
 --
@@ -418,7 +425,10 @@ VALUES
 -- =========================================================
 -- 9. CUSTOMER ORDERS
 -- =========================================================
--- CHANGE: Orders cover all major order statuses.
+-- Orders cover every order status, including:
+--   order 7: paid, then cancelled before baking -> payment REFUNDED, stock restored
+--   order 8: checkout abandoned -> PENDING_PAYMENT; it held its stock only until
+--            expires_at (15 minutes), so it has no stock movements
 --
 -- Customer = user_id 2
 --
@@ -459,8 +469,8 @@ VALUES
         'ChIJ_test_indiranagar',
         550.00,
         'DELIVERED',
-        '2026-08-01 09:00:00',
-        '2026-08-01 14:00:00'
+        '2026-08-01 03:30:00',
+        '2026-08-01 08:30:00'
     ),
     (
         2,
@@ -477,8 +487,8 @@ VALUES
         'ChIJ_test_residencyroad',
         600.00,
         'READY',
-        '2026-08-10 10:00:00',
-        '2026-08-10 12:30:00'
+        '2026-08-10 04:30:00',
+        '2026-08-10 07:00:00'
     ),
     (
         3,
@@ -495,8 +505,8 @@ VALUES
         'ChIJ_test_indiranagar',
         320.00,
         'PROCESSING',
-        '2026-08-20 11:00:00',
-        '2026-08-20 11:30:00'
+        '2026-08-20 05:30:00',
+        '2026-08-20 06:00:00'
     ),
     (
         4,
@@ -513,8 +523,8 @@ VALUES
         'ChIJ_test_indiranagar',
         700.00,
         'READY',
-        '2026-08-22 15:00:00',
-        '2026-08-22 15:10:00'
+        '2026-08-22 09:30:00',
+        '2026-08-22 09:40:00'
     ),
     (
         5,
@@ -529,10 +539,10 @@ VALUES
         12.97800000,
         77.59000000,
         NULL,
-        400.00,
+        380.00,
         'PLACED',
-        '2026-08-25 18:00:00',
-        '2026-08-25 18:00:00'
+        '2026-08-25 12:30:00',
+        '2026-08-25 12:30:00'
     ),
     (
         6,
@@ -549,8 +559,68 @@ VALUES
         'ChIJ_test_residencyroad',
         650.00,
         'CANCELLED',
-        '2026-08-18 09:00:00',
-        '2026-08-18 09:20:00'
+        '2026-08-18 03:30:00',
+        '2026-08-18 03:50:00'
+    );
+
+INSERT INTO customer_order
+    (
+        id,
+        user_id,
+        saved_address_id,
+        contact,
+        delivery_address,
+        delivery_landmark,
+        delivery_city,
+        delivery_state,
+        delivery_postal_code,
+        delivery_latitude,
+        delivery_longitude,
+        delivery_place_id,
+        total_amount,
+        order_status,
+        expires_at,
+        created_at,
+        updated_at
+    )
+VALUES
+    (
+        7,
+        2,
+        1,
+        '9876543210',
+        '42, 5th Main Road, Indiranagar',
+        'Near 100 Feet Road',
+        'Bengaluru',
+        'Karnataka',
+        '560038',
+        12.97189100,
+        77.64115100,
+        'ChIJ_test_indiranagar',
+        500.00,
+        'CANCELLED',
+        NULL,
+        '2026-08-27 04:30:00',
+        '2026-08-27 05:00:00'
+    ),
+    (
+        8,
+        2,
+        2,
+        '9876543210',
+        '18, Residency Road',
+        'Near Brigade Road',
+        'Bengaluru',
+        'Karnataka',
+        '560025',
+        12.96980700,
+        77.59517100,
+        'ChIJ_test_residencyroad',
+        180.00,
+        'PENDING_PAYMENT',
+        '2026-08-28 14:45:00',
+        '2026-08-28 14:30:00',
+        '2026-08-28 14:30:00'
     );
 
 
@@ -582,19 +652,25 @@ VALUES
     (5, 4, 5, 1, 180.00, 180.00),
     (6, 4, 8, 3, 80.00, 240.00),
 
-    -- Order 5 = 400
+    -- Order 5 = 380
     (7, 5, 2, 2, 150.00, 300.00),
     (8, 5, 8, 1, 80.00, 80.00),
 
     -- Order 6 = 650
-    (9, 6, 9, 1, 650.00, 650.00);
+    (9, 6, 9, 1, 650.00, 650.00),
+
+    -- Order 7 = 500 (paid, then cancelled)
+    (10, 7, 3, 2, 250.00, 500.00),
+
+    -- Order 8 = 180 (checkout abandoned)
+    (11, 8, 10, 1, 180.00, 180.00);
 
 
 -- =========================================================
 -- 11. PAYMENTS
 -- =========================================================
--- CHANGE: Covers PAID, PENDING and FAILED payment states.
--- Provider chosen as RAZORPAY to match the planned payment integration.
+-- Covers PAID, FAILED, REFUNDED and PENDING payments. A PAID payment always has
+-- the Razorpay payment id and signature it was verified with.
 
 INSERT INTO payment
     (
@@ -623,8 +699,8 @@ VALUES
         'dummy_signature_0001',
         550.00,
         'INR',
-        '2026-08-01 09:01:00',
-        '2026-08-01 09:02:00'
+        '2026-08-01 03:31:00',
+        '2026-08-01 03:32:00'
     ),
     (
         2,
@@ -637,8 +713,8 @@ VALUES
         'dummy_signature_0002',
         600.00,
         'INR',
-        '2026-08-10 10:01:00',
-        '2026-08-10 10:02:00'
+        '2026-08-10 04:31:00',
+        '2026-08-10 04:32:00'
     ),
     (
         3,
@@ -651,8 +727,8 @@ VALUES
         'dummy_signature_0003',
         320.00,
         'INR',
-        '2026-08-20 11:01:00',
-        '2026-08-20 11:02:00'
+        '2026-08-20 05:31:00',
+        '2026-08-20 05:32:00'
     ),
     (
         4,
@@ -665,8 +741,8 @@ VALUES
         'dummy_signature_0004',
         700.00,
         'INR',
-        '2026-08-22 15:01:00',
-        '2026-08-22 15:02:00'
+        '2026-08-22 09:31:00',
+        '2026-08-22 09:32:00'
     ),
     (
         5,
@@ -675,12 +751,12 @@ VALUES
         'PAID',
         'RAZORPAY',
         'order_dummy_0005',
-        NULL,
-        NULL,
-        400.00,
+        'pay_dummy_0005',
+        'dummy_signature_0005',
+        380.00,
         'INR',
-        '2026-08-25 18:01:00',
-        '2026-08-25 18:01:00'
+        '2026-08-25 12:31:00',
+        '2026-08-25 12:32:00'
     ),
     (
         6,
@@ -693,22 +769,46 @@ VALUES
         NULL,
         650.00,
         'INR',
-        '2026-08-18 09:01:00',
-        '2026-08-18 09:03:00'
+        '2026-08-18 03:31:00',
+        '2026-08-18 03:33:00'
+    ),
+    (
+        7,
+        7,
+        'NETBANKING',
+        'REFUNDED',
+        'RAZORPAY',
+        'order_dummy_0007',
+        'pay_dummy_0007',
+        'dummy_signature_0007',
+        500.00,
+        'INR',
+        '2026-08-27 04:31:00',
+        '2026-08-27 05:10:00'
+    ),
+    (
+        8,
+        8,
+        'CREDIT_CARD',
+        'PENDING',
+        'RAZORPAY',
+        'order_dummy_0008',
+        NULL,
+        NULL,
+        180.00,
+        'INR',
+        '2026-08-28 14:30:00',
+        '2026-08-28 14:30:00'
     );
 
 
 -- =========================================================
--- 13. STOCK TRANSACTIONS
+-- 12. STOCK TRANSACTIONS
 -- =========================================================
--- CHANGE: Covers every allowed transaction type:
---
--- PURCHASE
--- SALE
--- SUPPLIER_RETURN
--- DAMAGE
--- ADJUSTMENT
--- CANCEL
+-- Covers every transaction type (PURCHASE, SALE, SUPPLIER_RETURN, DAMAGE,
+-- ADJUSTMENT, CANCEL) the way the app records them: a SALE per order item when
+-- payment is confirmed, and a CANCEL per item when a paid order is cancelled.
+-- Unpaid orders only hold stock (see customer_order.expires_at) and record nothing.
 
 INSERT INTO stock_transaction
     (
@@ -729,16 +829,16 @@ VALUES
         30,
         'Initial chocolate cake stock',
         NULL,
-        '2026-07-28 08:00:00'
+        '2026-07-28 02:30:00'
     ),
     (
         2,
         6,
         'SALE',
         -1,
-        'Delivered customer order',
+        'Customer order payment confirmed',
         1,
-        '2026-08-01 09:05:00'
+        '2026-08-01 03:32:00'
     ),
     (
         3,
@@ -747,7 +847,7 @@ VALUES
         -4,
         'Damaged during storage',
         NULL,
-        '2026-08-05 17:00:00'
+        '2026-08-05 11:30:00'
     ),
     (
         4,
@@ -756,9 +856,8 @@ VALUES
         -5,
         'Physical stock count correction',
         NULL,
-        '2026-08-06 10:00:00'
+        '2026-08-06 04:30:00'
     ),
-
     -- Butter Croissant
     (
         5,
@@ -767,16 +866,16 @@ VALUES
         20,
         'Morning bakery delivery',
         NULL,
-        '2026-08-05 07:00:00'
+        '2026-08-05 01:30:00'
     ),
     (
         6,
         4,
         'SALE',
         -5,
-        'Customer order',
+        'Customer order payment confirmed',
         2,
-        '2026-08-10 10:05:00'
+        '2026-08-10 04:32:00'
     ),
     (
         7,
@@ -785,9 +884,8 @@ VALUES
         -10,
         'Returned excess stock to supplier',
         NULL,
-        '2026-08-11 09:00:00'
+        '2026-08-11 03:30:00'
     ),
-
     -- Blueberry Muffin
     (
         8,
@@ -796,19 +894,18 @@ VALUES
         30,
         'Fresh muffin batch',
         NULL,
-        '2026-08-19 06:30:00'
+        '2026-08-19 01:00:00'
     ),
     (
         9,
         2,
         'SALE',
         -2,
-        'Placed customer order',
+        'Customer order payment confirmed',
         5,
-        '2026-08-25 18:05:00'
+        '2026-08-25 12:32:00'
     ),
-
-    -- Cancelled order
+    -- Red Velvet Cake (order 6's payment failed, so it never left stock)
     (
         10,
         9,
@@ -816,30 +913,79 @@ VALUES
         15,
         'Red velvet cake production',
         NULL,
-        '2026-08-15 07:00:00'
+        '2026-08-15 01:30:00'
     ),
+    -- Order 3
     (
         11,
-        9,
+        1,
         'SALE',
         -1,
-        'Temporary reservation for cancelled order',
-        6,
-        '2026-08-18 09:05:00'
+        'Customer order payment confirmed',
+        3,
+        '2026-08-20 05:32:00'
     ),
+    -- Order 4: one movement per order item
     (
         12,
-        9,
+        7,
+        'SALE',
+        -2,
+        'Customer order payment confirmed',
+        4,
+        '2026-08-22 09:32:00'
+    ),
+    (
+        13,
+        5,
+        'SALE',
+        -1,
+        'Customer order payment confirmed',
+        4,
+        '2026-08-22 09:32:00'
+    ),
+    (
+        14,
+        8,
+        'SALE',
+        -3,
+        'Customer order payment confirmed',
+        4,
+        '2026-08-22 09:32:00'
+    ),
+    -- Order 5: the donut line
+    (
+        15,
+        8,
+        'SALE',
+        -1,
+        'Customer order payment confirmed',
+        5,
+        '2026-08-25 12:32:00'
+    ),
+    -- Order 7: sold when paid, restored when the paid order was cancelled
+    (
+        16,
+        3,
+        'SALE',
+        -2,
+        'Customer order payment confirmed',
+        7,
+        '2026-08-27 04:31:00'
+    ),
+    (
+        17,
+        3,
         'CANCEL',
-        1,
-        'Stock restored after order cancellation',
-        6,
-        '2026-08-18 09:20:00'
+        2,
+        'Paid order #7 cancelled',
+        7,
+        '2026-08-27 05:00:00'
     );
 
 
 -- =========================================================
--- 14. VERIFICATION
+-- 13. VERIFICATION
 -- =========================================================
 -- CHANGE: Quick sanity checks after seeding.
 

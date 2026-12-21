@@ -1,10 +1,15 @@
 # Bakery Inventory Management System — ER Diagram
 
-Entity–relationship model of the Flyway migrations in
+Entity–relationship model of the Flyway migrations V1–V7 in
 [`db/migration`](../bakery-inventory-backend/src/main/resources/db/migration)
-(MySQL, schema `bakery_inventory`). 12 tables covering authentication, catalogue,
-inventory, ordering and payments. Short-lived auth data (OTPs, pending signups,
-deletion tokens) lives in Redis, not MySQL.
+(MySQL, schema `bakery_inventory`; SQL snapshot in
+[`db_bakery-inventory.sql`](db_bakery-inventory.sql)). 12 tables covering authentication, catalogue,
+inventory, ordering and payments. All timestamps are stored in UTC.
+
+Short-lived data lives in Redis, not MySQL: OTP codes, pending sign-ups, manager
+deletion tokens, refresh tokens and session revocation, rate-limit counters and
+Razorpay webhook de-duplication. That is why the old `otp_verification` and
+`inventory_reservation` tables are gone (V3, V4).
 
 ---
 
@@ -39,7 +44,7 @@ erDiagram
         int id PK "AUTO_INCREMENT"
         varchar_50 username UK "NOT NULL"
         varchar_255 password_hash "NOT NULL"
-        varchar_150 email UK "NOT NULL"
+        varchar_150 email UK "NULL only for accounts the owner deleted (V7)"
         boolean email_verified "NOT NULL, DEFAULT FALSE"
         boolean is_active "NOT NULL, DEFAULT TRUE"
         int role_id FK "NOT NULL — RESTRICT on delete"
@@ -133,7 +138,7 @@ erDiagram
         int id PK "AUTO_INCREMENT"
         int order_id FK "NOT NULL, UNIQUE — one payment per order"
         varchar_30 payment_method "NOT NULL — CHECK: 3 methods"
-        varchar_30 payment_status "NOT NULL — CHECK: 4 statuses"
+        varchar_30 payment_status "NOT NULL — CHECK: 5 statuses"
         varchar_50 provider "NOT NULL — e.g. Razorpay"
         varchar_100 provider_order_id "NULL — INDEXED"
         varchar_100 provider_payment_id "NULL"
@@ -246,6 +251,12 @@ flowchart LR
 - **Auditability.** `stock_transaction` is an append-only ledger of every stock
   movement, with a signed `quantity` (`CHECK (quantity <> 0)`) and an optional
   `order_id` linking sales and cancellations back to their order.
+- **UTC timestamps.** Every `created_at`, `updated_at` and `expires_at` is
+  stored in UTC (V6 converted existing rows); the app reads and writes them as
+  `Instant`s and the browser shows local time.
+- **Account deletion.** Deleting your own account sets `is_active = FALSE` and
+  clears `email` (allowed since V7), so the address stops identifying the person
+  and can sign up again; orders and history stay linked to the account.
 - **Soft deletes.** `user_account`, `supplier`, `product` and `product_image`
   carry `is_active` flags; combined with `ON DELETE RESTRICT` on the
   transactional paths, historical records stay intact.
@@ -259,3 +270,13 @@ flowchart LR
 | `idx_payment_provider_order` | `payment` | `(provider_order_id)` |
 | `idx_customer_order_user_status` | `customer_order` | `(user_id, order_status)` |
 | `idx_customer_order_status_expires` | `customer_order` | `(order_status, expires_at)` |
+| `idx_customer_order_created` | `customer_order` | `(created_at)` |
+| `idx_customer_order_status_created` | `customer_order` | `(order_status, created_at)` |
+| `idx_customer_order_user_created` | `customer_order` | `(user_id, created_at)` |
+| `idx_stock_transaction_created` | `stock_transaction` | `(created_at)` |
+| `idx_product_category_active` | `product` | `(category_id, is_active)` |
+
+The last five (V5) serve the paged, newest-first lists and the catalogue filter.
+Unique keys (`username`, `email`, `role.name`, `category.name`,
+`inventory.product_id`, `uk_payment_order`) and foreign-key indexes are created
+with their tables.

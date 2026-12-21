@@ -20,7 +20,7 @@ units, and every stock change is recorded.
 ![MySQL](https://img.shields.io/badge/MySQL-8-4479A1?style=for-the-badge&logo=mysql&logoColor=white)
 ![Redis](https://img.shields.io/badge/Redis-7-DC382D?style=for-the-badge&logo=redis&logoColor=white)
 ![Razorpay](https://img.shields.io/badge/Payments-Razorpay-0C2451?style=for-the-badge&logo=razorpay&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-112_passing-2EA44F?style=for-the-badge)
+![Tests](https://img.shields.io/badge/tests-114_passing-2EA44F?style=for-the-badge)
 
 [Features](#-features) ·
 [Engineering highlights](#-engineering-highlights) ·
@@ -152,7 +152,7 @@ concurrency test showed `REPEATABLE READ` let six buyers through for two units i
 <summary><b>Clean data layer</b></summary>
 <br />
 
-- **Schema:** versioned with **Flyway** (V1 to V6), with Hibernate set to `validate` only.
+- **Schema:** versioned with **Flyway** (V1 to V7), with Hibernate set to `validate` only.
 - **Timestamps:** stored as UTC `Instant`s, with an injected `Clock` for testable time.
 - **Temporary data:** no temporary tables and no scheduled cleanup jobs; short-lived state lives in
   Redis with TTLs.
@@ -273,7 +273,9 @@ mkdir -p bakery-inventory-backend/uploads/images/products
 cp dummy_images/products/* bakery-inventory-backend/uploads/images/products/
 ```
 
-The schema is documented in [`Database/ER_DIAGRAM.md`](Database/ER_DIAGRAM.md).
+The schema is documented in [`Database/ER_DIAGRAM.md`](Database/ER_DIAGRAM.md), with a generated
+SQL snapshot in [`Database/db_bakery-inventory.sql`](Database/db_bakery-inventory.sql) (for reading;
+the backend creates the real schema through Flyway).
 </details>
 
 ---
@@ -340,7 +342,7 @@ cd bakery-inventory-backend
 ./mvnw clean test
 ```
 
-**112 tests** cover:
+**114 tests** cover:
 - checkout and stock holds, including a concurrent-buyers test
 - payments and refunds
 - sessions and token rotation
@@ -370,7 +372,7 @@ Frontend checks: `npm run lint` and `npm run build`.
 │   │   ├── repository/                  Spring Data repositories and queries
 │   │   ├── security/                    JWT, role annotations, token store, rate limiter
 │   │   └── service/                     business logic
-│   ├── src/main/resources/db/migration/ Flyway migrations V1–V6
+│   ├── src/main/resources/db/migration/ Flyway migrations V1–V7
 │   └── src/test/                        unit and integration tests
 ├── bakery-inventory-frontend/           React + Vite app
 │   └── src/
