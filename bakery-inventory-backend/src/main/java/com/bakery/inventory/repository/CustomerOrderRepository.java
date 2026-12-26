@@ -11,6 +11,8 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -19,6 +21,22 @@ import java.util.Optional;
 public interface CustomerOrderRepository extends JpaRepository<CustomerOrder, Integer> {
     @Query("SELECT o.orderStatus AS status, COUNT(o) AS count FROM CustomerOrder o GROUP BY o.orderStatus")
     List<StatusCount> countByStatus();
+
+    /** When each order was placed and what it brought in, for orders whose payment is kept (not refunded). */
+    @Query("""
+            SELECT o.createdAt AS createdAt, o.totalAmount AS amount
+            FROM CustomerOrder o
+            WHERE o.payment.paymentStatus = com.bakery.inventory.entity.PaymentStatus.PAID
+              AND o.createdAt >= :from
+              AND o.createdAt < :to
+            """)
+    List<Sale> findSales(@Param("from") Instant from, @Param("to") Instant to);
+
+    interface Sale {
+        Instant getCreatedAt();
+
+        BigDecimal getAmount();
+    }
 
     interface StatusCount {
         OrderStatus getStatus();

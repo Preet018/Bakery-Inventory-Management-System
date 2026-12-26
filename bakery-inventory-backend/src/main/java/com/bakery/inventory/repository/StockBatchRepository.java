@@ -47,6 +47,22 @@ public interface StockBatchRepository extends JpaRepository<StockBatch, Integer>
         Long getQuantity();
     }
 
+    /** Units in stock that have expired, and those whose last day is no later than {@code until}. */
+    @Query("""
+            SELECT COALESCE(SUM(CASE WHEN b.expiresOn < :today THEN b.quantity ELSE 0 END), 0) AS expiredUnits,
+                   COALESCE(SUM(CASE WHEN b.expiresOn >= :today THEN b.quantity ELSE 0 END), 0) AS expiringUnits
+            FROM StockBatch b
+            WHERE b.quantity > 0
+              AND b.expiresOn <= :until
+            """)
+    UnitsAtRisk sumUnitsAtRisk(@Param("today") LocalDate today, @Param("until") LocalDate until);
+
+    interface UnitsAtRisk {
+        long getExpiredUnits();
+
+        long getExpiringUnits();
+    }
+
     String IN_STOCK_MATCHING = """
              WHERE b.quantity > 0
                AND (:productId IS NULL OR p.id = :productId)

@@ -48,7 +48,7 @@ class AccessRulesIntegrationTest {
                 get("/api/inventory"), get("/api/inventory/batches"), get("/api/suppliers"), get("/api/stock-transactions"),
                 get("/api/orders"), get("/api/orders/me"), get("/api/orders/1"),
                 get("/api/addresses"), get("/api/payments/order/1"),
-                get("/api/dashboard/stats"), get("/api/admin/inventory-managers"),
+                get("/api/dashboard/stats"), get("/api/dashboard/sales"), get("/api/dashboard/waste"), get("/api/admin/inventory-managers"),
                 json(post("/api/categories"), CATEGORY));
     }
 
@@ -57,7 +57,7 @@ class AccessRulesIntegrationTest {
     void customerIsKeptOutOfTheBackOffice() throws Exception {
         expect(403,
                 get("/api/inventory"), get("/api/inventory/batches"), get("/api/suppliers"), get("/api/stock-transactions"),
-                get("/api/orders"), get("/api/dashboard/stats"), get("/api/admin/inventory-managers"),
+                get("/api/orders"), get("/api/dashboard/stats"), get("/api/dashboard/sales"), get("/api/dashboard/waste"), get("/api/admin/inventory-managers"),
                 json(post("/api/categories"), CATEGORY),
                 json(patch("/api/orders/1/status"), STATUS),
                 delete("/api/products/1/images/1"));
@@ -67,9 +67,9 @@ class AccessRulesIntegrationTest {
     @WithMockUser(roles = "INVENTORY_MANAGER")
     void inventoryManagerRunsStockAndFulfilmentOnly() throws Exception {
         expect(200, get("/api/inventory"), get("/api/inventory/batches"), get("/api/suppliers"), get("/api/stock-transactions"),
-                get("/api/orders"), get("/api/dashboard/stats"));
+                get("/api/orders"), get("/api/dashboard/stats"), get("/api/dashboard/waste"));
         expect(403,
-                get("/api/orders/me"), json(post("/api/orders"), ORDER),
+                get("/api/orders/me"), json(post("/api/orders"), ORDER), get("/api/dashboard/sales"),
                 get("/api/payments/order/1"), get("/api/addresses"),
                 get("/api/admin/inventory-managers"),
                 json(post("/api/categories"), CATEGORY),
@@ -80,7 +80,7 @@ class AccessRulesIntegrationTest {
     @WithMockUser(roles = "ADMIN")
     void adminManagesButDoesNotShopOrFulfil() throws Exception {
         expect(200, get("/api/admin/inventory-managers"), get("/api/orders"), get("/api/inventory"),
-                get("/api/dashboard/stats"));
+                get("/api/dashboard/stats"), get("/api/dashboard/sales"), get("/api/dashboard/waste"));
         expect(403,
                 json(patch("/api/orders/1/status"), STATUS),
                 json(post("/api/orders"), ORDER),

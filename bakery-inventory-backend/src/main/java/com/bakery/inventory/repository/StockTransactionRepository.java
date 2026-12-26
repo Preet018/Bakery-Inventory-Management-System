@@ -10,6 +10,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 
@@ -17,6 +18,36 @@ import java.util.List;
 public interface StockTransactionRepository extends JpaRepository<StockTransaction, Integer> {
     @EntityGraph(attributePaths = "batch")
     List<StockTransaction> findByOrderIdAndType(Integer orderId, StockTransactionType type);
+
+    /** Units damaged or written off per product, priced at what their batch cost; costliest first. */
+    @Query("""
+            SELECT p.id AS productId,
+                   p.name AS productName,
+                   SUM(-t.quantity) AS units,
+                   SUM(CASE WHEN b.unitCost IS NULL THEN -t.quantity ELSE 0 END) AS unitsWithoutCost,
+                   SUM(-t.quantity * COALESCE(b.unitCost, 0)) AS cost
+            FROM StockTransaction t
+            JOIN t.inventory.product p
+            LEFT JOIN t.batch b
+            WHERE t.type = com.bakery.inventory.entity.StockTransactionType.DAMAGE
+              AND t.createdAt >= :from
+              AND t.createdAt < :to
+            GROUP BY p.id, p.name
+            ORDER BY SUM(-t.quantity * COALESCE(b.unitCost, 0)) DESC, SUM(-t.quantity) DESC, p.id ASC
+            """)
+    List<ProductWaste> findWaste(@Param("from") Instant from, @Param("to") Instant to);
+
+    interface ProductWaste {
+        Integer getProductId();
+
+        String getProductName();
+
+        long getUnits();
+
+        long getUnitsWithoutCost();
+
+        BigDecimal getCost();
+    }
 
     // Each response names its product, so the product is fetched with the transaction instead of once per row.
     @EntityGraph(attributePaths = "inventory.product")
