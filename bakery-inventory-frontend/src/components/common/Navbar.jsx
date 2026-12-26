@@ -176,7 +176,7 @@ export const Navbar = () => {
               <>
                 <Link
                   to="/inventory/dashboard"
-                  className={`nav-link ${location.pathname === '/inventory/dashboard' || location.pathname === '/inventory' || location.pathname === '/inventory-manager' ? 'active' : ''}`}
+                  className={`nav-link ${location.pathname === '/inventory/dashboard' || location.pathname === '/inventory' || location.pathname === '/inventory-manager' || location.pathname === '/reports' ? 'active' : ''}`}
                   onClick={handleNavClick}
                 >
                   <LayoutDashboard size={17} className="nav-icon" />
@@ -217,7 +217,7 @@ export const Navbar = () => {
               <>
                 <Link
                   to="/admin"
-                  className={`nav-link ${location.pathname === '/admin' || location.pathname === '/admin/dashboard' ? 'active' : ''}`}
+                  className={`nav-link ${location.pathname === '/admin' || location.pathname === '/admin/dashboard' || location.pathname === '/reports' ? 'active' : ''}`}
                   onClick={handleNavClick}
                 >
                   <LayoutDashboard size={17} className="nav-icon" />

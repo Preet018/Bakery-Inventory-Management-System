@@ -73,6 +73,7 @@ app anywhere else, add that origin to the backend's `CORS_ALLOWED_ORIGINS`.
 | `/inventory/batches` | Batches by expiry date, write-off | Inventory manager, admin |
 | `/inventory/history` | Stock movement history | Inventory manager, admin |
 | `/inventory/suppliers` | Suppliers | Inventory manager, admin |
+| `/reports` | Sales and waste; managers see waste only | Inventory manager, admin |
 | `/admin` | Admin overview | Admin |
 | `/admin/products` · `/admin/categories` · `/admin/users` | Catalogue and staff management | Admin |
 
@@ -126,6 +127,7 @@ src/
 ├── components/
 │   ├── address/   address form and Google Maps location picker
 │   ├── auth/      role sign-in form, password reset
+│   ├── charts/    revenue chart and its styles
 │   ├── common/    navbar, footer, pagination, protected route, select, error boundary
 │   └── products/  product card
 ├── context/       auth and cart state
@@ -135,12 +137,13 @@ src/
 │   ├── public/    home, product detail, sign in, sign up, email verification
 │   ├── customer/  cart, checkout, orders, account
 │   ├── inventory/ dashboard, stock, batches, stock history, suppliers
+│   ├── reports/   sales and waste
 │   └── admin/     overview, orders, products, categories, users
 ├── services/      one module per API area
 ├── test/          test setup and helpers
-├── utils/         API errors, roles, paging helpers
+├── utils/         API errors, roles, paging and formatting helpers
 ├── App.jsx        routes and role guards
-└── index.css      all styles
+└── index.css      shared styles
 ```
 
 Tests sit next to the file they cover, as `*.test.js` or `*.test.jsx`.

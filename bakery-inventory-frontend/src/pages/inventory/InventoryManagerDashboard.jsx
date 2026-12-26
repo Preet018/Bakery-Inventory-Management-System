@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { dashboardService, toOrderStats, toInventoryStats } from '../../services/dashboardService';
 import { BackOfficeHeaderBadge } from '../../components/common/BackOfficeHeaderBadge';
 import {
+  BarChart3,
   Package,
   ShoppingBag,
   RefreshCw,
@@ -102,6 +103,10 @@ export const InventoryManagerDashboard = () => {
             <RefreshCw className={refreshing ? 'spinner' : ''} size={16} />
             <span>{refreshing ? 'Refreshing...' : 'Refresh'}</span>
           </button>
+
+          <Link to="/reports" className="btn-secondary nav-action-btn" title="See waste and expiring stock">
+            <BarChart3 size={16} /> Waste Report
+          </Link>
 
           <Link
             to="/#bakery-selection"

@@ -31,6 +31,8 @@ describe('page access', () => {
     ['ADMIN', '/admin/users', 'User Account Administration'],
     ['ADMIN', '/admin/orders', 'Customer Order Management'],
     ['ADMIN', '/inventory/manage', 'Manage Bakery Inventory'],
+    ['ADMIN', '/reports', 'Sales & Waste'],
+    ['INVENTORY_MANAGER', '/reports', 'Waste Report'],
     ['INVENTORY_MANAGER', '/inventory/dashboard', 'Inventory Operations Center'],
     ['INVENTORY_MANAGER', '/inventory/orders', 'Customer Order Management'],
     ['INVENTORY_MANAGER', '/inventory/batches', 'Stock Batches & Expiry'],
@@ -45,6 +47,7 @@ describe('page access', () => {
 
   it.each([
     ['CUSTOMER', '/admin'],
+    ['CUSTOMER', '/reports'],
     ['CUSTOMER', '/inventory/manage'],
     ['INVENTORY_MANAGER', '/admin/users'],
     ['INVENTORY_MANAGER', '/admin/products'],

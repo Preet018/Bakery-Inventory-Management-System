@@ -18,6 +18,7 @@ import { BackOfficeHeaderBadge } from '../../components/common/BackOfficeHeaderB
 import { CustomSelect } from '../../components/common/CustomSelect';
 import { useDelayedSearch } from '../../hooks/useDelayedSearch';
 import { getErrorMessage } from '../../utils/apiError';
+import { formatDay, formatUnits } from '../../utils/format';
 import { pageContent, pageMeta } from '../../utils/paging';
 
 const EXPIRY_FILTERS = [
@@ -27,11 +28,6 @@ const EXPIRY_FILTERS = [
   { value: 'ALL', label: 'All Batches' },
 ];
 const DEFAULT_FILTER = 3;
-
-// A plain date has no time zone, so it is read as local midnight to show the same day everywhere.
-const formatDay = (day) => new Date(`${day}T00:00:00`).toLocaleDateString();
-
-const units = (count) => `${count} ${count === 1 ? 'unit' : 'units'}`;
 
 /** daysLeft is counted by the backend: 0 is the last day to sell the batch, negative means it has expired. */
 const ExpiryBadge = ({ daysLeft }) => {
@@ -372,7 +368,7 @@ export const StockBatchesPage = () => {
 
             <div className="confirmation-modal-body">
               <p>
-                This removes the remaining <strong>{units(batchToWriteOff.quantity)}</strong> of{' '}
+                This removes the remaining <strong>{formatUnits(batchToWriteOff.quantity)}</strong> of{' '}
                 <strong>{batchToWriteOff.productName}</strong> (batch #{batchToWriteOff.id}) from stock and records them
                 as damage in the stock history.
                 {batchToWriteOff.daysLeft === null || batchToWriteOff.daysLeft >= 0

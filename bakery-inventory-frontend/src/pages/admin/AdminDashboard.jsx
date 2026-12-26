@@ -4,6 +4,7 @@ import { dashboardService, toManagerStats, toOrderStats, toInventoryStats } from
 import { categoryService } from '../../services/categoryService';
 import { BackOfficeHeaderBadge } from '../../components/common/BackOfficeHeaderBadge';
 import {
+  BarChart3,
   Users,
   UserCheck,
   UserX,
@@ -112,6 +113,10 @@ export const AdminDashboard = () => {
             <RefreshCw className={refreshing ? 'spinner' : ''} size={16} />
             <span>{refreshing ? 'Refreshing...' : 'Refresh'}</span>
           </button>
+
+          <Link to="/reports" className="btn-secondary nav-action-btn" title="See sales, best sellers and waste">
+            <BarChart3 size={16} /> Sales & Waste
+          </Link>
 
           <Link to="/#bakery-selection" className="btn-secondary nav-action-btn" title="Browse customer storefront">
             <Store size={16} /> Storefront

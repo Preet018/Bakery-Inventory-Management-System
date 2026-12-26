@@ -43,6 +43,9 @@ const StockBatchesPage = lazyPage(() => import('./pages/inventory/StockBatchesPa
 const StockHistoryPage = lazyPage(() => import('./pages/inventory/StockHistoryPage'), 'StockHistoryPage');
 const SupplierManagementPage = lazyPage(() => import('./pages/inventory/SupplierManagementPage'), 'SupplierManagementPage');
 
+// Admin and Inventory Manager
+const ReportsPage = lazyPage(() => import('./pages/reports/ReportsPage'), 'ReportsPage');
+
 // Admin Pages
 const AdminDashboard = lazyPage(() => import('./pages/admin/AdminDashboard'), 'AdminDashboard');
 const CategoryManagementPage = lazyPage(() => import('./pages/admin/CategoryManagementPage'), 'CategoryManagementPage');
@@ -259,6 +262,20 @@ function App() {
                   <Route
                     path="/inventory/items"
                     element={<Navigate to="/inventory/manage" replace />}
+                  />
+
+                  <Route
+                    path="/reports"
+                    element={
+                      <ProtectedRoute
+                        allowedRoles={[
+                          'INVENTORY_MANAGER',
+                          'ADMIN',
+                        ]}
+                      >
+                        <ReportsPage />
+                      </ProtectedRoute>
+                    }
                   />
 
                   <Route

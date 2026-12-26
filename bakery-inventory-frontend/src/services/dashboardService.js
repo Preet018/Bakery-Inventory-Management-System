@@ -9,6 +9,18 @@ export const dashboardService = {
     const response = await axiosInstance.get('/api/dashboard/stats');
     return response.data;
   },
+
+  /** Admin only. Revenue, orders and best sellers over the last `days` days, today included. */
+  getSales: async (days) => {
+    const response = await axiosInstance.get('/api/dashboard/sales', { params: { days } });
+    return response.data;
+  },
+
+  /** Damaged and written-off stock over the last `days` days, and the units at risk now. */
+  getWaste: async (days) => {
+    const response = await axiosInstance.get('/api/dashboard/waste', { params: { days } });
+    return response.data;
+  },
 };
 
 const count = (byStatus, ...statuses) => statuses.reduce((sum, s) => sum + (Number(byStatus?.[s]) || 0), 0);
