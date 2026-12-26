@@ -11,9 +11,13 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.time.Instant;
+import java.util.List;
 
 @Repository
 public interface StockTransactionRepository extends JpaRepository<StockTransaction, Integer> {
+    @EntityGraph(attributePaths = "batch")
+    List<StockTransaction> findByOrderIdAndType(Integer orderId, StockTransactionType type);
+
     // Each response names its product, so the product is fetched with the transaction instead of once per row.
     @EntityGraph(attributePaths = "inventory.product")
     @Query("""

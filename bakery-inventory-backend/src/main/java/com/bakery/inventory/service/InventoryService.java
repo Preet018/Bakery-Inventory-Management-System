@@ -31,11 +31,21 @@ public interface InventoryService {
     InventoryResponse recordDamage(Integer productId, StockDamageRequest request);
 
     /**
-     * Deducts a paid order's items from stock and records SALE transactions.
-     * Returns false, changing nothing, if the order's hold expired and the stock is no longer there.
+     * Batches that still have units, earliest expiry first. Null filters mean any; expiringWithinDays also
+     * includes batches that have already expired (0 means today is their last day).
+     */
+    Page<StockBatchResponse> getBatches(Integer productId, Integer expiringWithinDays, Pageable pageable);
+
+    /** Takes everything left of a batch out of stock and records it as damage. */
+    InventoryResponse writeOffBatch(Integer batchId);
+
+    /**
+     * Deducts a paid order's items from stock, earliest expiry first, and records SALE transactions.
+     * Returns false, changing nothing, if the stock is no longer there: the order's hold ran out, or the
+     * units it held have expired since.
      */
     boolean sellOrderStock(CustomerOrder order);
 
-    /** Puts a paid-then-cancelled order's items back into stock and records CANCEL transactions. */
+    /** Puts a paid-then-cancelled order's items back into the batches they came from and records CANCEL transactions. */
     void restockCancelledOrder(CustomerOrder order);
 }

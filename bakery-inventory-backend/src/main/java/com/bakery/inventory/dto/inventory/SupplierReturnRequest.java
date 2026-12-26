@@ -18,4 +18,7 @@ public class SupplierReturnRequest {
 
     @Size(max = 255, message = "Reason must not exceed 255 characters")
     private String reason;
+
+    // Optional: the batch the units come from. Without it, the earliest expiry goes first.
+    private Integer batchId;
 }

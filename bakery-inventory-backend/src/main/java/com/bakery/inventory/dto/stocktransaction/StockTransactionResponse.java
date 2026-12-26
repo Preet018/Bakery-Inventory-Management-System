@@ -13,6 +13,7 @@ public class StockTransactionResponse {
     private Integer id;
     private Integer inventoryId;
     private Integer productId;
+    private Integer batchId;
     private String productName;
     private Integer orderId;
     private StockTransactionType type;

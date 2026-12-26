@@ -20,7 +20,7 @@ units, and every stock change is recorded.
 ![MySQL](https://img.shields.io/badge/MySQL-8-4479A1?style=for-the-badge&logo=mysql&logoColor=white)
 ![Redis](https://img.shields.io/badge/Redis-7-DC382D?style=for-the-badge&logo=redis&logoColor=white)
 ![Razorpay](https://img.shields.io/badge/Payments-Razorpay-0C2451?style=for-the-badge&logo=razorpay&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-185_passing-2EA44F?style=for-the-badge)
+![Tests](https://img.shields.io/badge/tests-195_passing-2EA44F?style=for-the-badge)
 
 [Features](#-features) ·
 [Engineering highlights](#-engineering-highlights) ·
@@ -84,10 +84,23 @@ units, and every stock change is recorded.
 <br />
 
 Starting checkout creates an order in `PENDING_PAYMENT` that holds its units for **15 minutes**.
-Available stock is always *quantity − units held by unexpired unpaid orders*, worked out while the
-inventory row is locked (`PESSIMISTIC_WRITE`). Paying turns the hold into a sale; an expired hold
+Available stock is always *quantity − expired units − units held by unexpired unpaid orders*, worked out
+while the inventory row is locked (`PESSIMISTIC_WRITE`). Paying turns the hold into a sale; an expired hold
 simply stops counting, so no cleanup job is needed. The database runs at `READ COMMITTED`: a
 concurrency test showed `REPEATABLE READ` let six buyers through for two units in stock.
+</details>
+
+<details>
+<summary><b>Stock kept per delivery, earliest expiry sold first</b></summary>
+<br />
+
+- **Batches:** each delivery keeps its own expiry date, supplier and unit cost. Sales take the batch that
+  expires first; a cancelled order puts its units back into the batches they came from.
+- **Expiry:** a batch stops selling the day after its expiry date. Queries compare dates, so there is no
+  nightly job that could fail to run. Expired units stay in stock until someone writes them off, which
+  is recorded in the stock history.
+- **One total:** `inventory.quantity` always equals the sum of its batches; both change in one place,
+  under the same row lock.
 </details>
 
 <details>
@@ -152,7 +165,7 @@ concurrency test showed `REPEATABLE READ` let six buyers through for two units i
 <summary><b>Clean data layer</b></summary>
 <br />
 
-- **Schema:** versioned with **Flyway** (V1 to V8), with Hibernate set to `validate` only.
+- **Schema:** versioned with **Flyway** (V1 to V9), with Hibernate set to `validate` only.
 - **Timestamps:** stored as UTC `Instant`s, with an injected `Clock` for testable time.
 - **Temporary data:** no temporary tables and no scheduled cleanup jobs; short-lived state lives in
   Redis with TTLs.
@@ -288,7 +301,7 @@ Let Flyway build the schema; never create the tables yourself.
    ```bash
    mysql -u <user> -p -e "DROP DATABASE bakery_inventory;"
    ```
-2. Start the backend once. Flyway recreates `bakery_inventory` and applies every migration (V1–V8),
+2. Start the backend once. Flyway recreates `bakery_inventory` and applies every migration (V1–V9),
    and the admin account is created from `ADMIN_USERNAME`, `ADMIN_EMAIL` and `ADMIN_PASSWORD`.
 3. Optionally load the sample data (see above):
    ```bash
@@ -298,7 +311,7 @@ Let Flyway build the schema; never create the tables yourself.
 
 > [!WARNING]
 > Don't build the database with `Database/db_bakery-inventory.sql`. Flyway would find tables with no
-> migration history, treat them as the original V1 schema and fail while re-applying V2–V8
+> migration history, treat them as the original V1 schema and fail while re-applying V2–V9
 > (`Unknown table 'bakery_inventory.otp_verification'`). If that happens, follow the steps above.
 </details>
 
@@ -320,6 +333,7 @@ variables work too). See [`.env.example`](bakery-inventory-backend/.env.example)
 | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` | ✅ | Razorpay API keys (use test mode locally) |
 | `RAZORPAY_WEBHOOK_SECRET` | ✅ | Verifies webhooks sent to `POST /api/webhooks/razorpay` |
 | `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD` | ✅ | SMTP for one-time codes |
+| `BAKERY_TIME_ZONE` | | Decides which day it is for expiry dates; default `Asia/Kolkata` |
 | `CORS_ALLOWED_ORIGINS` | | Comma-separated; defaults to `http://localhost:5173,http://127.0.0.1:5173` |
 | `REFRESH_COOKIE_SECURE` | | `true` by default; browsers accept secure cookies on `localhost` |
 
@@ -355,6 +369,7 @@ All list endpoints are paged: `?page=0&size=20&sort=field,asc` (at most 100 per 
 | **Payments** | `GET /api/payments/order/{orderId}` · `POST /api/payments/{id}/verify` · `/fail` | Customer, admin |
 | | `POST /api/webhooks/razorpay` | Razorpay (signed) |
 | **Inventory** | `GET /api/inventory?q=&categoryId=&stock=OUT\|LOW\|OK` · `/summary` · `/low-stock` · `/out-of-stock` | Admin, inventory manager |
+| | `GET /api/inventory/batches?productId=&expiringWithin=` · `POST /api/inventory/batches/{batchId}/write-off` | Admin, inventory manager |
 | | `POST /api/inventory/{productId}/purchase` · `/adjust` · `/damage` · `/return` · `PATCH …/minimum-stock` | Admin, inventory manager |
 | **Stock history** | `GET /api/stock-transactions?q=&type=&productId=&categoryId=&orderId=&from=&to=` | Admin, inventory manager |
 | **Suppliers** | `GET`/`POST`/`PUT`/`PATCH /api/suppliers…` (`?q=&active=`) | Admin, inventory manager |
@@ -373,8 +388,9 @@ cd bakery-inventory-backend
 ./mvnw clean test
 ```
 
-118 tests cover:
+128 tests cover:
 - checkout and stock holds, including a concurrent-buyers test
+- stock batches: earliest expiry first, expired stock not sold, write-offs
 - payments and refunds
 - who made each stock change, even after their account is deleted
 - sessions and token rotation
@@ -413,7 +429,7 @@ and which pages each role can open. They need Node.js 22.12+ but no backend. Oth
 │   │   ├── repository/                  Spring Data repositories and queries
 │   │   ├── security/                    JWT, role annotations, token store, rate limiter
 │   │   └── service/                     business logic
-│   ├── src/main/resources/db/migration/ Flyway migrations V1–V8
+│   ├── src/main/resources/db/migration/ Flyway migrations V1–V9
 │   └── src/test/                        unit and integration tests
 ├── bakery-inventory-frontend/           React + Vite app
 │   └── src/

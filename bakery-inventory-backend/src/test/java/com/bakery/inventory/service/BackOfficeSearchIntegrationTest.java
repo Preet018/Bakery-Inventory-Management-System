@@ -99,8 +99,8 @@ class BackOfficeSearchIntegrationTest {
     @Test
     void stockHistorySearchMatchesProductNameAndReason() {
         Product product = fixtures.productWithStock(1);
-        inventoryService.purchaseStock(product.getId(), new StockPurchaseRequest(4, "Morning delivery " + product.getName()));
-        inventoryService.purchaseStock(fixtures.productWithStock(1).getId(), new StockPurchaseRequest(2, "Unrelated delivery"));
+        inventoryService.purchaseStock(product.getId(), new StockPurchaseRequest(4, "Morning delivery " + product.getName(), null, null, null));
+        inventoryService.purchaseStock(fixtures.productWithStock(1).getId(), new StockPurchaseRequest(2, "Unrelated delivery", null, null, null));
 
         assertEquals(1, stockTransactionService.searchTransactions(filter(product.getName().toUpperCase()), PAGE).getTotalElements());
         assertEquals(1, stockTransactionService.searchTransactions(filter("morning delivery " + product.getName()), PAGE).getTotalElements());

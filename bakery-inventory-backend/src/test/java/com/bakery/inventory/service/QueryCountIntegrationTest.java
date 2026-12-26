@@ -110,17 +110,20 @@ class QueryCountIntegrationTest {
         fixtures.productWithStock(0);
         placeOrders(customer, first, fixtures.productWithStock(5), 2);
 
-        // products + count + images + inventory rows + stock holds
-        assertEquals(5, statementsFor(() -> productService.searchProducts(null, null, null, null, null, ONE)));
-        assertEquals(5, statementsFor(() -> productService.searchProducts(null, true, null, "it-product", null, ONE)));
-        assertEquals(5, statementsFor(() -> productService.searchProducts(null, null, null, null, List.of(first.getId(), first.getId() + 1), ONE)));
+        // products + count + images + inventory rows + expired units + stock holds
+        assertEquals(6, statementsFor(() -> productService.searchProducts(null, null, null, null, null, ONE)));
+        assertEquals(6, statementsFor(() -> productService.searchProducts(null, true, null, "it-product", null, ONE)));
+        assertEquals(6, statementsFor(() -> productService.searchProducts(null, null, null, null, List.of(first.getId(), first.getId() + 1), ONE)));
 
-        // inventory rows + count + stock holds
-        assertEquals(3, statementsFor(() -> inventoryService.getAllInventory(ONE)));
-        assertEquals(3, statementsFor(() -> inventoryService.getLowStockProducts(ONE)));
-        assertEquals(3, statementsFor(() -> inventoryService.getOutOfStockProducts(ONE)));
-        assertEquals(3, statementsFor(() -> inventoryService.searchInventory(null, "it-product", StockLevel.OK, ONE)));
+        // inventory rows + count + expired units + stock holds
+        assertEquals(4, statementsFor(() -> inventoryService.getAllInventory(ONE)));
+        assertEquals(4, statementsFor(() -> inventoryService.getLowStockProducts(ONE)));
+        assertEquals(4, statementsFor(() -> inventoryService.getOutOfStockProducts(ONE)));
+        assertEquals(4, statementsFor(() -> inventoryService.searchInventory(null, "it-product", StockLevel.OK, ONE)));
         assertEquals(1, statementsFor(() -> inventoryService.summarizeInventory(null, "it-product")));
+
+        // batches with products and suppliers + count
+        assertEquals(2, statementsFor(() -> inventoryService.getBatches(null, null, ONE)));
 
         // transactions with products + count
         assertEquals(2, statementsFor(() -> stockTransactionService.searchTransactions(ANY_TRANSACTION, ONE)));

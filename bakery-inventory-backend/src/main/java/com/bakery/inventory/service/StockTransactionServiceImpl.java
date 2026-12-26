@@ -40,6 +40,7 @@ public class StockTransactionServiceImpl implements StockTransactionService {
                 transaction.getId(),
                 transaction.getInventory().getId(),
                 transaction.getInventory().getProduct().getId(),
+                transaction.getBatch() != null ? transaction.getBatch().getId() : null,
                 transaction.getInventory().getProduct().getName(),
                 transaction.getOrder() != null ? transaction.getOrder().getId() : null,
                 transaction.getType(),

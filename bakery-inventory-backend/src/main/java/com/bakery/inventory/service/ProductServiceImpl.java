@@ -39,6 +39,7 @@ public class ProductServiceImpl implements ProductService {
     private final ProductImageRepository productImageRepository;
     private final ImageStorageService imageStorageService;
     private final StockHolds stockHolds;
+    private final ExpiredStock expiredStock;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -306,7 +307,7 @@ public class ProductServiceImpl implements ProductService {
         return mapToResponses(List.of(product)).getFirst();
     }
 
-    /** Three extra queries for any number of products: their images, inventory rows and stock holds. */
+    /** Four extra queries for any number of products: their images, inventory rows, expired units and stock holds. */
     private List<ProductResponse> mapToResponses(List<Product> products) {
         if (products.isEmpty()) {
             return List.of();
@@ -325,16 +326,17 @@ public class ProductServiceImpl implements ProductService {
                 .stream()
                 .collect(Collectors.toMap(inventory -> inventory.getProduct().getId(), inventory -> inventory));
 
+        Map<Integer, Integer> expired = expiredStock.expiredByProduct(productIds);
         Map<Integer, Integer> held = stockHolds.heldByProduct(productIds);
 
         return products.stream()
                 .map(product -> {
                     Inventory inventory = inventories.get(product.getId());
 
-                    // Units customers can still buy: stock minus what unpaid orders hold.
+                    // Units customers can still buy: stock minus what has expired and what unpaid orders hold.
                     int availableQuantity = inventory == null
                             ? 0
-                            : StockHolds.available(inventory, held.getOrDefault(product.getId(), 0));
+                            : StockHolds.available(inventory, expired.getOrDefault(product.getId(), 0), held.getOrDefault(product.getId(), 0));
 
                     return new ProductResponse(
                             product.getId(),

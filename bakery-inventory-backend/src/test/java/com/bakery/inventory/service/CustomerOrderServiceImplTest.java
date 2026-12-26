@@ -58,6 +58,9 @@ class CustomerOrderServiceImplTest {
     private StockHolds stockHolds;
 
     @Mock
+    private ExpiredStock expiredStock;
+
+    @Mock
     private InventoryService inventoryService;
 
     @Mock

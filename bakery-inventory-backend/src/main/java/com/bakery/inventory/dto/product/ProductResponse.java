@@ -19,6 +19,6 @@ public class ProductResponse {
     private Integer supplierId;
     private Boolean isActive;
     private List<ProductImageResponse> images;
-    // Units that can be bought now: stock minus units held by unpaid orders
+    // Units that can be bought now: stock minus expired units and units held by unpaid orders
     private Integer availableQuantity;
 }

@@ -40,7 +40,8 @@ public class StockHolds {
         return heldByProduct(List.of(productId)).getOrDefault(productId, 0);
     }
 
-    public static int available(Inventory inventory, int held) {
-        return Math.max(0, inventory.getQuantity() - held);
+    /** Units customers can buy: on the shelf, not expired and not held by someone else's unpaid order. */
+    public static int available(Inventory inventory, int expired, int held) {
+        return Math.max(0, inventory.getQuantity() - expired - held);
     }
 }

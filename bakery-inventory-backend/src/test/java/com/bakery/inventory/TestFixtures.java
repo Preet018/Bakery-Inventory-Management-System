@@ -15,6 +15,8 @@ import com.bakery.inventory.service.PaymentService;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
@@ -33,13 +35,14 @@ public class TestFixtures {
     private final SupplierRepository supplierRepository;
     private final ProductRepository productRepository;
     private final InventoryRepository inventoryRepository;
+    private final StockBatchRepository stockBatchRepository;
     private final CustomerOrderService customerOrderService;
     private final PaymentService paymentService;
 
     public TestFixtures(UserAccountRepository userAccountRepository, RoleRepository roleRepository,
                         SavedAddressRepository savedAddressRepository, CategoryRepository categoryRepository,
                         SupplierRepository supplierRepository, ProductRepository productRepository,
-                        InventoryRepository inventoryRepository, CustomerOrderService customerOrderService,
+                        InventoryRepository inventoryRepository, StockBatchRepository stockBatchRepository, CustomerOrderService customerOrderService,
                         PaymentService paymentService) {
         this.userAccountRepository = userAccountRepository;
         this.roleRepository = roleRepository;
@@ -48,6 +51,7 @@ public class TestFixtures {
         this.supplierRepository = supplierRepository;
         this.productRepository = productRepository;
         this.inventoryRepository = inventoryRepository;
+        this.stockBatchRepository = stockBatchRepository;
         this.customerOrderService = customerOrderService;
         this.paymentService = paymentService;
     }
@@ -107,9 +111,31 @@ public class TestFixtures {
         inventory.setProduct(product);
         inventory.setQuantity(quantity);
         inventory.setMinimumStock(0);
-        inventoryRepository.save(inventory);
+        inventory = inventoryRepository.save(inventory);
+
+        if (quantity > 0) {
+            saveBatch(inventory, quantity, null);
+        }
 
         return product;
+    }
+
+    /** Adds a batch of a product straight to the database, so it can already be past its expiry date. */
+    public StockBatch addBatch(Product product, int quantity, LocalDate expiresOn) {
+        Inventory inventory = inventoryRepository.findByProductId(product.getId()).orElseThrow();
+        inventory.setQuantity(inventory.getQuantity() + quantity);
+
+        return saveBatch(inventoryRepository.save(inventory), quantity, expiresOn);
+    }
+
+    private StockBatch saveBatch(Inventory inventory, int quantity, LocalDate expiresOn) {
+        StockBatch batch = new StockBatch();
+        batch.setInventory(inventory);
+        batch.setQuantity(quantity);
+        batch.setExpiresOn(expiresOn);
+        batch.setReceivedAt(Instant.now());
+
+        return stockBatchRepository.save(batch);
     }
 
     public CustomerOrderResponse order(Customer customer, Product product, int quantity) {

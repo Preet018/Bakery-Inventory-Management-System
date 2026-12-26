@@ -4,8 +4,11 @@ import com.bakery.inventory.security.Access;
 import com.bakery.inventory.dto.inventory.*;
 import com.bakery.inventory.service.InventoryService;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.PositiveOrZero;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.data.web.PagedModel;
@@ -64,6 +67,29 @@ public class InventoryController {
         return ResponseEntity.ok(new PagedModel<>(
                 inventoryService.getOutOfStockProducts(Paging.allowSortBy(pageable, INVENTORY_SORTS))
         ));
+    }
+
+    /**
+     * Batches with units left, earliest expiry first: ?productId=3 for one product, ?expiringWithin=3 for those
+     * expiring in the next 3 days or already expired.
+     */
+    @GetMapping("/batches")
+    public ResponseEntity<PagedModel<StockBatchResponse>> getBatches(
+            @RequestParam(required = false) @Positive(message = "Product ID must be positive") Integer productId,
+            @RequestParam(required = false)
+            @PositiveOrZero(message = "expiringWithin cannot be negative")
+            @Max(value = 365, message = "expiringWithin cannot be more than 365 days") Integer expiringWithin,
+            @PageableDefault Pageable pageable) {
+        // Always in selling order, so the client can't choose another.
+        Pageable page = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize());
+
+        return ResponseEntity.ok(new PagedModel<>(inventoryService.getBatches(productId, expiringWithin, page)));
+    }
+
+    /** Takes everything left of the batch out of stock, recorded as damage. */
+    @PostMapping("/batches/{batchId}/write-off")
+    public ResponseEntity<InventoryResponse> writeOffBatch(@Positive(message = "Batch ID must be positive") @PathVariable Integer batchId) {
+        return ResponseEntity.ok(inventoryService.writeOffBatch(batchId));
     }
 
     @PostMapping("/{productId}/purchase")

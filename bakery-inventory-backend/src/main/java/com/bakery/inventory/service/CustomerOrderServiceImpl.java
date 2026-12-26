@@ -45,6 +45,7 @@ public class CustomerOrderServiceImpl implements CustomerOrderService {
 
         private final InventoryRepository inventoryRepository;
         private final StockHolds stockHolds;
+        private final ExpiredStock expiredStock;
         private final InventoryService inventoryService;
         private final PaymentService paymentService;
         private final ApplicationEventPublisher eventPublisher;
@@ -156,7 +157,7 @@ public class CustomerOrderServiceImpl implements CustomerOrderService {
                                                 )
                                         );
 
-                        if (quantity > StockHolds.available(inventory, stockHolds.held(productId))) {
+                        if (quantity > StockHolds.available(inventory, expiredStock.expired(productId), stockHolds.held(productId))) {
                                 throw new InsufficientStockException(
                                         "Insufficient available stock for product id: " + productId
                                 );

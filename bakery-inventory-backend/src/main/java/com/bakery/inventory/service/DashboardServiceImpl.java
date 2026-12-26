@@ -14,6 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.EnumMap;
 import java.util.Map;
 
@@ -39,8 +40,9 @@ public class DashboardServiceImpl implements DashboardService {
         customerOrderRepository.countByStatus().forEach(row -> ordersByStatus.put(row.getStatus(), row.getCount()));
 
         Instant now = clock.instant();
-        long outOfStock = inventoryRepository.findOutOfStock(now, COUNT_ONLY).getTotalElements();
-        long lowOrOut = inventoryRepository.findLowStock(now, COUNT_ONLY).getTotalElements();
+        LocalDate today = LocalDate.now(clock);
+        long outOfStock = inventoryRepository.findOutOfStock(now, today, COUNT_ONLY).getTotalElements();
+        long lowOrOut = inventoryRepository.findLowStock(now, today, COUNT_ONLY).getTotalElements();
 
         return new DashboardStatsResponse(
                 ordersByStatus,

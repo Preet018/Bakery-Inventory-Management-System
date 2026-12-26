@@ -20,6 +20,11 @@ public class StockTransaction {
     @JoinColumn(name = "inventory_id", nullable = false, foreignKey = @ForeignKey(name = "fk_stock_transaction_inventory"))
     private Inventory inventory;
 
+    // Null for changes made before stock was kept in batches.
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "batch_id", foreignKey = @ForeignKey(name = "fk_stock_transaction_batch"))
+    private StockBatch batch;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "type", nullable = false, length = 30)
     private StockTransactionType type;

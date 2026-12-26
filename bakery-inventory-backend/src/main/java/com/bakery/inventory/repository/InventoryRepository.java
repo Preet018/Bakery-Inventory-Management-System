@@ -11,6 +11,7 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -21,9 +22,15 @@ public interface InventoryRepository extends JpaRepository<Inventory, Integer> {
 
     List<Inventory> findByProductIdIn(Collection<Integer> productIds);
 
-    /** Units still buyable: quantity minus units held by unexpired unpaid orders (same rule as StockHolds). */
+    /** Units still buyable: quantity minus expired units and units held by unexpired unpaid orders
+     * (same rule as StockHolds.available). */
     String AVAILABLE = """
             i.quantity - COALESCE((
+                SELECT SUM(b.quantity)
+                FROM StockBatch b
+                WHERE b.inventory = i
+                  AND b.expiresOn < :today
+            ), 0) - COALESCE((
                 SELECT SUM(oi.quantity)
                 FROM OrderItem oi
                 WHERE oi.product = i.product
@@ -37,11 +44,11 @@ public interface InventoryRepository extends JpaRepository<Inventory, Integer> {
 
     @Query(value = WITH_PRODUCT + "WHERE " + AVAILABLE + " <= i.minimumStock",
             countQuery = COUNT_WITH_PRODUCT + "WHERE " + AVAILABLE + " <= i.minimumStock")
-    Page<Inventory> findLowStock(@Param("now") Instant now, Pageable pageable);
+    Page<Inventory> findLowStock(@Param("now") Instant now, @Param("today") LocalDate today, Pageable pageable);
 
     @Query(value = WITH_PRODUCT + "WHERE " + AVAILABLE + " <= 0",
             countQuery = COUNT_WITH_PRODUCT + "WHERE " + AVAILABLE + " <= 0")
-    Page<Inventory> findOutOfStock(@Param("now") Instant now, Pageable pageable);
+    Page<Inventory> findOutOfStock(@Param("now") Instant now, @Param("today") LocalDate today, Pageable pageable);
 
     /** Category and text (product number, product name or category name); null means any. */
     String MATCHING = """
@@ -65,6 +72,7 @@ public interface InventoryRepository extends JpaRepository<Inventory, Integer> {
                            @Param("textId") Integer textId,
                            @Param("level") String level,
                            @Param("now") Instant now,
+                           @Param("today") LocalDate today,
                            Pageable pageable);
 
     /** One row of numbers per matching product, totalled by the caller. */
@@ -73,7 +81,8 @@ public interface InventoryRepository extends JpaRepository<Inventory, Integer> {
     List<StockFigures> stockFigures(@Param("categoryId") Integer categoryId,
                                     @Param("text") String text,
                                     @Param("textId") Integer textId,
-                                    @Param("now") Instant now);
+                                    @Param("now") Instant now,
+                                    @Param("today") LocalDate today);
 
     interface StockFigures {
         int getQuantity();

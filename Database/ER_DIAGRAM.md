@@ -1,9 +1,9 @@
 # Bakery Inventory Management System — ER Diagram
 
-Entity–relationship model of the Flyway migrations V1–V8 in
+Entity–relationship model of the Flyway migrations V1–V9 in
 [`db/migration`](../bakery-inventory-backend/src/main/resources/db/migration)
 (MySQL, schema `bakery_inventory`; SQL snapshot in
-[`db_bakery-inventory.sql`](db_bakery-inventory.sql)). 12 tables covering authentication, catalogue,
+[`db_bakery-inventory.sql`](db_bakery-inventory.sql)). 13 tables covering authentication, catalogue,
 inventory, ordering and payments. All timestamps are stored in UTC.
 
 Short-lived data lives in Redis, not MySQL: OTP codes, pending sign-ups, manager
@@ -32,7 +32,10 @@ erDiagram
     customer_order ||--o| payment : "paid by"
 
 
+    inventory ||--o{ stock_batch : "made up of"
+    supplier |o--o{ stock_batch : "delivered"
     inventory ||--o{ stock_transaction : "logs"
+    stock_batch |o--o{ stock_transaction : "moved by"
     customer_order |o--o{ stock_transaction : "triggers"
 
     role {
@@ -101,7 +104,7 @@ erDiagram
     inventory {
         int id PK "AUTO_INCREMENT"
         int product_id FK "NOT NULL, UNIQUE — one row per product"
-        int quantity "NOT NULL, DEFAULT 0 — CHECK >= 0"
+        int quantity "NOT NULL, DEFAULT 0 — CHECK >= 0, sum of its batches"
         int minimum_stock "NOT NULL, DEFAULT 0 — CHECK >= 0, low-stock threshold"
     }
 
@@ -149,9 +152,20 @@ erDiagram
         datetime updated_at "NOT NULL, ON UPDATE NOW"
     }
 
+    stock_batch {
+        int id PK "AUTO_INCREMENT"
+        int inventory_id FK "NOT NULL — RESTRICT on delete"
+        int supplier_id FK "NULL — RESTRICT on delete"
+        int quantity "NOT NULL — CHECK >= 0, units left"
+        decimal_10_2 unit_cost "NULL — CHECK >= 0"
+        date expires_on "NULL — last day it can be sold"
+        datetime received_at "NOT NULL"
+    }
+
     stock_transaction {
         int id PK "AUTO_INCREMENT"
         int inventory_id FK "NOT NULL — RESTRICT on delete"
+        int batch_id FK "NULL only for changes made before V9"
         varchar_30 type "NOT NULL — CHECK: 6 types"
         int quantity "NOT NULL — CHECK <> 0, signed movement"
         varchar_255 reason "NULL"
@@ -180,6 +194,9 @@ erDiagram
 | 11 | `customer_order` | `payment` | 1 : 1 | `order_id` (UNIQUE) | RESTRICT | `uk_payment_order` enforces one payment per order |
 | 12 | `inventory` | `stock_transaction` | 1 : N | `inventory_id` | RESTRICT | Full stock movement ledger |
 | 13 | `customer_order` | `stock_transaction` | 0..1 : N | `order_id` | RESTRICT | Nullable — manual adjustments have no order |
+| 14 | `inventory` | `stock_batch` | 1 : N | `inventory_id` | RESTRICT | One row per delivery |
+| 15 | `supplier` | `stock_batch` | 0..1 : N | `supplier_id` | RESTRICT | Nullable — may be unknown |
+| 16 | `stock_batch` | `stock_transaction` | 0..1 : N | `batch_id` | RESTRICT | Which batch a movement touched |
 
 `product` ↔ `customer_order` is effectively a many-to-many resolved by the
 `order_item` junction table (which carries its own attributes: quantity,
@@ -219,6 +236,8 @@ flowchart LR
 
     subgraph STOCK["Inventory"]
         product --> inventory
+        inventory --> stock_batch
+        stock_batch --> stock_transaction
         inventory --> stock_transaction
     end
 
@@ -230,6 +249,7 @@ flowchart LR
     user_account --> customer_order
     saved_address -.-> customer_order
     product --> order_item
+    supplier -.-> stock_batch
     customer_order -.-> stock_transaction
 ```
 
@@ -245,10 +265,21 @@ flowchart LR
   at order time, so later changes to `product.price` don't restate past orders.
 - **Stock holds without a reservation table.** `inventory.quantity` is physical
   stock. An unpaid (`PENDING_PAYMENT`) order holds its `order_item` quantities
-  until `customer_order.expires_at`; available stock is `quantity` minus those
-  holds, summed under the inventory row lock at checkout. A hold ends by itself
+  until `customer_order.expires_at`; available stock is `quantity` minus
+  expired units and those holds, summed under the inventory row lock at checkout. A hold ends by itself
   when the order is paid, cancelled or expires, so no job has to release it.
   `idx_customer_order_status_expires (order_status, expires_at)` serves the sum.
+- **Batches with expiry.** Each delivery is a `stock_batch` row (V9).
+  `inventory.quantity` stays as the total and always equals the sum of its
+  batches; both change together under the inventory row lock. Sales take the
+  earliest `expires_on` first and undated batches last. A batch stops being
+  sellable the day after `expires_on` because queries compare the date, so no
+  job has to mark it; its units stay in stock until they are written off. "Today"
+  is the bakery's local day (`BAKERY_TIME_ZONE`). Stock from before V9 became one
+  undated opening batch per product.
+- **Cancellations return to their batch.** `stock_transaction.batch_id` records
+  which batch each sale took from, so a cancelled order puts the units back
+  there and they keep their real expiry date.
 - **Auditability.** `stock_transaction` is an append-only ledger of every stock
   movement, with a signed `quantity` (`CHECK (quantity <> 0)`) and an optional
   `order_id` linking sales and cancellations back to their order. `changed_by`
@@ -278,8 +309,10 @@ flowchart LR
 | `idx_customer_order_user_created` | `customer_order` | `(user_id, created_at)` |
 | `idx_stock_transaction_created` | `stock_transaction` | `(created_at)` |
 | `idx_product_category_active` | `product` | `(category_id, is_active)` |
+| `idx_stock_batch_inventory_expires` | `stock_batch` | `(inventory_id, expires_on)` |
+| `idx_stock_batch_expires` | `stock_batch` | `(expires_on)` |
 
-The last five (V5) serve the paged, newest-first lists and the catalogue filter.
+The `created_at` indexes and `idx_product_category_active` (V5) serve the paged, newest-first lists and the catalogue filter.
 Unique keys (`username`, `email`, `role.name`, `category.name`,
 `inventory.product_id`, `uk_payment_order`) and foreign-key indexes are created
 with their tables.

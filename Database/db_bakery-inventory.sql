@@ -1,7 +1,7 @@
 -- =========================================================
 -- Artisan BaeCurry: database schema (reference snapshot)
 -- =========================================================
--- GENERATED from the Flyway migrations V1-V8 in
+-- GENERATED from the Flyway migrations V1-V9 in
 -- bakery-inventory-backend/src/main/resources/db/migration, which are the
 -- source of truth. Do not edit by hand; regenerate after adding a migration.
 --
@@ -9,7 +9,7 @@
 -- run this file: start the backend and Flyway creates and upgrades the schema
 -- (running this first would make Flyway's later migrations fail).
 --
--- 12 tables. Timestamps are UTC (V6). Short-lived data (OTP codes, pending
+-- 13 tables. Timestamps are UTC (V6). Short-lived data (OTP codes, pending
 -- sign-ups, refresh tokens, rate limits, webhook de-duplication) lives in Redis.
 -- See Database/ER_DIAGRAM.md for the diagram and design notes.
 
@@ -244,13 +244,37 @@ CREATE TABLE `payment` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 -- =========================================================
--- 12. STOCK_TRANSACTION
+-- 12. STOCK_BATCH
+-- =========================================================
+-- One delivery of a product; a product's batches add up to inventory.quantity
+
+CREATE TABLE `stock_batch` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `inventory_id` int NOT NULL,
+  `supplier_id` int DEFAULT NULL,
+  `quantity` int NOT NULL,
+  `unit_cost` decimal(10,2) DEFAULT NULL,
+  `expires_on` date DEFAULT NULL,
+  `received_at` datetime NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `fk_stock_batch_supplier` (`supplier_id`),
+  KEY `idx_stock_batch_inventory_expires` (`inventory_id`,`expires_on`),
+  KEY `idx_stock_batch_expires` (`expires_on`),
+  CONSTRAINT `fk_stock_batch_inventory` FOREIGN KEY (`inventory_id`) REFERENCES `inventory` (`id`) ON DELETE RESTRICT ON UPDATE CASCADE,
+  CONSTRAINT `fk_stock_batch_supplier` FOREIGN KEY (`supplier_id`) REFERENCES `supplier` (`id`) ON DELETE RESTRICT ON UPDATE CASCADE,
+  CONSTRAINT `chk_stock_batch_quantity` CHECK ((`quantity` >= 0)),
+  CONSTRAINT `chk_stock_batch_unit_cost` CHECK ((`unit_cost` >= 0))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- =========================================================
+-- 13. STOCK_TRANSACTION
 -- =========================================================
 -- Append-only ledger of every stock movement
 
 CREATE TABLE `stock_transaction` (
   `id` int NOT NULL AUTO_INCREMENT,
   `inventory_id` int NOT NULL,
+  `batch_id` int DEFAULT NULL,
   `type` varchar(30) NOT NULL,
   `quantity` int NOT NULL,
   `reason` varchar(255) DEFAULT NULL,
@@ -261,6 +285,8 @@ CREATE TABLE `stock_transaction` (
   KEY `fk_stock_transaction_inventory` (`inventory_id`),
   KEY `fk_stock_transaction_order` (`order_id`),
   KEY `idx_stock_transaction_created` (`created_at`),
+  KEY `fk_stock_transaction_batch` (`batch_id`),
+  CONSTRAINT `fk_stock_transaction_batch` FOREIGN KEY (`batch_id`) REFERENCES `stock_batch` (`id`) ON DELETE RESTRICT ON UPDATE CASCADE,
   CONSTRAINT `fk_stock_transaction_inventory` FOREIGN KEY (`inventory_id`) REFERENCES `inventory` (`id`) ON DELETE RESTRICT ON UPDATE CASCADE,
   CONSTRAINT `fk_stock_transaction_order` FOREIGN KEY (`order_id`) REFERENCES `customer_order` (`id`) ON DELETE RESTRICT ON UPDATE CASCADE,
   CONSTRAINT `chk_stock_transaction_quantity` CHECK ((`quantity` <> 0)),

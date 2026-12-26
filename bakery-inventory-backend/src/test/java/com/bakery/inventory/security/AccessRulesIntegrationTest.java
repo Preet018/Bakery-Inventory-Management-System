@@ -45,7 +45,7 @@ class AccessRulesIntegrationTest {
     void catalogueIsPublicEverythingElseNeedsSignIn() throws Exception {
         expect(200, get("/api/products"), get("/api/categories"));
         expect(401,
-                get("/api/inventory"), get("/api/suppliers"), get("/api/stock-transactions"),
+                get("/api/inventory"), get("/api/inventory/batches"), get("/api/suppliers"), get("/api/stock-transactions"),
                 get("/api/orders"), get("/api/orders/me"), get("/api/orders/1"),
                 get("/api/addresses"), get("/api/payments/order/1"),
                 get("/api/dashboard/stats"), get("/api/admin/inventory-managers"),
@@ -56,7 +56,7 @@ class AccessRulesIntegrationTest {
     @WithMockUser(roles = "CUSTOMER")
     void customerIsKeptOutOfTheBackOffice() throws Exception {
         expect(403,
-                get("/api/inventory"), get("/api/suppliers"), get("/api/stock-transactions"),
+                get("/api/inventory"), get("/api/inventory/batches"), get("/api/suppliers"), get("/api/stock-transactions"),
                 get("/api/orders"), get("/api/dashboard/stats"), get("/api/admin/inventory-managers"),
                 json(post("/api/categories"), CATEGORY),
                 json(patch("/api/orders/1/status"), STATUS),
@@ -66,7 +66,7 @@ class AccessRulesIntegrationTest {
     @Test
     @WithMockUser(roles = "INVENTORY_MANAGER")
     void inventoryManagerRunsStockAndFulfilmentOnly() throws Exception {
-        expect(200, get("/api/inventory"), get("/api/suppliers"), get("/api/stock-transactions"),
+        expect(200, get("/api/inventory"), get("/api/inventory/batches"), get("/api/suppliers"), get("/api/stock-transactions"),
                 get("/api/orders"), get("/api/dashboard/stats"));
         expect(403,
                 get("/api/orders/me"), json(post("/api/orders"), ORDER),

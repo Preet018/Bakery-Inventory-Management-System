@@ -15,6 +15,8 @@ public class InventoryResponse {
     private String categoryName;
     private Integer quantity;
     private Integer reservedQuantity;
+    // On the shelf but past its expiry date, so not available
+    private Integer expiredQuantity;
     private Integer availableQuantity;
     private Integer minimumStock;
     private Boolean lowStock;

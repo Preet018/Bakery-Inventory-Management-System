@@ -18,6 +18,7 @@ SET time_zone = '+00:00';
 SET FOREIGN_KEY_CHECKS = 0;
 
 TRUNCATE TABLE stock_transaction;
+TRUNCATE TABLE stock_batch;
 TRUNCATE TABLE payment;
 TRUNCATE TABLE order_item;
 TRUNCATE TABLE customer_order;
@@ -395,6 +396,34 @@ VALUES
     (8,    8,   8, 10),
     (9,    9,  12,  5),
     (10,  10,  50, 10);
+
+-- Batches: each product's batches add up to its inventory quantity.
+-- Dates count from the day this file is run: the donuts are on their last day,
+-- and 6 of the sourdough loaves expired yesterday.
+
+INSERT INTO stock_batch
+    (
+        id,
+        inventory_id,
+        supplier_id,
+        quantity,
+        unit_cost,
+        expires_on,
+        received_at
+    )
+VALUES
+    (1, 1, 2, 15, 70.00, CURDATE() + INTERVAL 3 DAY, UTC_TIMESTAMP() - INTERVAL 2 DAY),
+    (2, 1, 2, 25, 70.00, CURDATE() + INTERVAL 12 DAY, UTC_TIMESTAMP() - INTERVAL 2 DAY),
+    (3, 2, 5, 10, 55.00, CURDATE() + INTERVAL 2 DAY, UTC_TIMESTAMP() - INTERVAL 2 DAY),
+    (4, 2, 5, 15, 55.00, CURDATE() + INTERVAL 8 DAY, UTC_TIMESTAMP() - INTERVAL 2 DAY),
+    (5, 3, 4, 10, 90.00, CURDATE() + INTERVAL 45 DAY, UTC_TIMESTAMP() - INTERVAL 2 DAY),
+    (6, 4, 2, 5, 45.00, CURDATE() + INTERVAL 1 DAY, UTC_TIMESTAMP() - INTERVAL 2 DAY),
+    (7, 6, 1, 20, 260.00, CURDATE() + INTERVAL 5 DAY, UTC_TIMESTAMP() - INTERVAL 2 DAY),
+    (8, 7, 3, 30, 50.00, CURDATE() + INTERVAL 4 DAY, UTC_TIMESTAMP() - INTERVAL 2 DAY),
+    (9, 8, 3, 8, 25.00, CURDATE(), UTC_TIMESTAMP() - INTERVAL 2 DAY),
+    (10, 9, 4, 12, 310.00, CURDATE() + INTERVAL 6 DAY, UTC_TIMESTAMP() - INTERVAL 2 DAY),
+    (11, 10, 3, 6, 65.00, CURDATE() - INTERVAL 1 DAY, UTC_TIMESTAMP() - INTERVAL 2 DAY),
+    (12, 10, 3, 44, 65.00, CURDATE() + INTERVAL 5 DAY, UTC_TIMESTAMP() - INTERVAL 2 DAY);
 
 
 -- =========================================================
