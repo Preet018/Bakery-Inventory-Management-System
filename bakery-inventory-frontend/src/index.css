@@ -7792,9 +7792,12 @@ body.modal-open {
 .mt-4 { margin-top: 1rem !important; }
 .mt-6 { margin-top: 1.5rem !important; }
 
-/* Admin Staff 3-KPI Metrics Grid */
-.admin-staff-metrics-grid {
-  grid-template-columns: repeat(3, 1fr) !important;
+/* Admin Staff 3-KPI Metrics Grid. Wide screens only: this comes after the responsive rules above, so
+   unscoped it would override their single column on phones. */
+@media (min-width: 769px) {
+  .admin-staff-metrics-grid {
+    grid-template-columns: repeat(3, 1fr) !important;
+  }
 }
 
 /* Admin Managers Table Styles */
