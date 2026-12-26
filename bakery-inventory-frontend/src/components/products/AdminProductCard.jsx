@@ -146,7 +146,7 @@ export const AdminProductCard = ({
 
           <div className="product-meta-item product-meta-price">
             <span className="meta-label">Price:</span>
-            <span className="price-tag">${Number(product.price || 0).toFixed(2)}</span>
+            <span className="price-tag">₹{Number(product.price || 0).toFixed(2)}</span>
           </div>
         </div>
 

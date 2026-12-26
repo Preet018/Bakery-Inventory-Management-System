@@ -224,7 +224,7 @@ export const ManagerDeleteDialog = ({ manager, onClose, onDone }) => {
                 type="email"
                 autoComplete="email"
                 required
-                placeholder="Enter your admin email (e.g. fragy2002op@gmail.com)"
+                placeholder="Enter your admin email (e.g. admin@bakery.com)"
                 value={state.adminEmail}
                 onChange={(e) => setState((prev) => ({ ...prev, adminEmail: e.target.value }))}
                 disabled={state.submitting}

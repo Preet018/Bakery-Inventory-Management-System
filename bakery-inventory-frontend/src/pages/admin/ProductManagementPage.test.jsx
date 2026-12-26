@@ -67,6 +67,7 @@ it('edits the details of a product and keeps the form open when saving fails', a
   const update = vi.spyOn(productService, 'updateProduct').mockRejectedValueOnce(new Error('down'));
   vi.spyOn(console, 'error').mockImplementation(() => {});
   await open();
+  expect(screen.getByText('₹120.50')).toBeInTheDocument();
 
   fireEvent.click(screen.getByRole('button', { name: 'Edit Details' }));
   type(/Product Name/, 'Country Loaf');

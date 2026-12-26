@@ -193,7 +193,7 @@ export const ProductFormModal = ({ product, categories, suppliers, onClose, onSa
               {/* Price */}
               <div className="form-group mb-3">
                 <label className="form-label" htmlFor={`${idPrefix}-price`}>
-                  Price ($) <span className="text-danger">*</span>
+                  Price (₹) <span className="text-danger">*</span>
                 </label>
                 <input
                   type="number"
