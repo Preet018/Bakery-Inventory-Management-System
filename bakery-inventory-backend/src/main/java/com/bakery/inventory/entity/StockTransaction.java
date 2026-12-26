@@ -34,6 +34,10 @@ public class StockTransaction {
     @JoinColumn(name = "order_id", foreignKey = @ForeignKey(name = "fk_stock_transaction_order"))
     private CustomerOrder order;
 
+    // A copy of the username, so the history keeps it after the account is deleted. Null for older rows.
+    @Column(name = "changed_by", length = 50)
+    private String changedBy;
+
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 }

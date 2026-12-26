@@ -1,6 +1,6 @@
 # Bakery Inventory Management System — ER Diagram
 
-Entity–relationship model of the Flyway migrations V1–V7 in
+Entity–relationship model of the Flyway migrations V1–V8 in
 [`db/migration`](../bakery-inventory-backend/src/main/resources/db/migration)
 (MySQL, schema `bakery_inventory`; SQL snapshot in
 [`db_bakery-inventory.sql`](db_bakery-inventory.sql)). 12 tables covering authentication, catalogue,
@@ -156,6 +156,7 @@ erDiagram
         int quantity "NOT NULL — CHECK <> 0, signed movement"
         varchar_255 reason "NULL"
         int order_id FK "NULL — set only for order-driven moves"
+        varchar_50 changed_by "NULL only for changes made before V8"
         datetime created_at "NOT NULL, DEFAULT NOW"
     }
 ```
@@ -250,7 +251,9 @@ flowchart LR
   `idx_customer_order_status_expires (order_status, expires_at)` serves the sum.
 - **Auditability.** `stock_transaction` is an append-only ledger of every stock
   movement, with a signed `quantity` (`CHECK (quantity <> 0)`) and an optional
-  `order_id` linking sales and cancellations back to their order.
+  `order_id` linking sales and cancellations back to their order. `changed_by`
+  (V8) copies the username of whoever made the change — the buyer for a sale —
+  so the name survives the admin deleting that manager's account.
 - **UTC timestamps.** Every `created_at`, `updated_at` and `expires_at` is
   stored in UTC (V6 converted existing rows); the app reads and writes them as
   `Instant`s and the browser shows local time.

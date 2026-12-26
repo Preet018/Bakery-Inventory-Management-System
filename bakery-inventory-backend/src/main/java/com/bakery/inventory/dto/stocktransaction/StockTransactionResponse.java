@@ -18,5 +18,6 @@ public class StockTransactionResponse {
     private StockTransactionType type;
     private Integer quantity;
     private String reason;
+    private String changedBy;
     private Instant createdAt;
 }

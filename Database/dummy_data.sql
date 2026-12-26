@@ -809,6 +809,8 @@ VALUES
 -- ADJUSTMENT, CANCEL) the way the app records them: a SALE per order item when
 -- payment is confirmed, and a CANCEL per item when a paid order is cancelled.
 -- Unpaid orders only hold stock (see customer_order.expires_at) and record nothing.
+-- changed_by is the buyer for a sale and the signed-in user for everything else; the
+-- first row has none, like changes made before V8.
 
 INSERT INTO stock_transaction
     (
@@ -818,6 +820,7 @@ INSERT INTO stock_transaction
         quantity,
         reason,
         order_id,
+        changed_by,
         created_at
     )
 VALUES
@@ -829,6 +832,7 @@ VALUES
         30,
         'Initial chocolate cake stock',
         NULL,
+        NULL,
         '2026-07-28 02:30:00'
     ),
     (
@@ -838,6 +842,7 @@ VALUES
         -1,
         'Customer order payment confirmed',
         1,
+        'fragy',
         '2026-08-01 03:32:00'
     ),
     (
@@ -847,6 +852,7 @@ VALUES
         -4,
         'Damaged during storage',
         NULL,
+        'chahak',
         '2026-08-05 11:30:00'
     ),
     (
@@ -856,6 +862,7 @@ VALUES
         -5,
         'Physical stock count correction',
         NULL,
+        'chahak',
         '2026-08-06 04:30:00'
     ),
     -- Butter Croissant
@@ -866,6 +873,7 @@ VALUES
         20,
         'Morning bakery delivery',
         NULL,
+        'chahak',
         '2026-08-05 01:30:00'
     ),
     (
@@ -875,6 +883,7 @@ VALUES
         -5,
         'Customer order payment confirmed',
         2,
+        'fragy',
         '2026-08-10 04:32:00'
     ),
     (
@@ -884,6 +893,7 @@ VALUES
         -10,
         'Returned excess stock to supplier',
         NULL,
+        'chahak',
         '2026-08-11 03:30:00'
     ),
     -- Blueberry Muffin
@@ -894,6 +904,7 @@ VALUES
         30,
         'Fresh muffin batch',
         NULL,
+        'chahak',
         '2026-08-19 01:00:00'
     ),
     (
@@ -903,6 +914,7 @@ VALUES
         -2,
         'Customer order payment confirmed',
         5,
+        'fragy',
         '2026-08-25 12:32:00'
     ),
     -- Red Velvet Cake (order 6's payment failed, so it never left stock)
@@ -913,6 +925,7 @@ VALUES
         15,
         'Red velvet cake production',
         NULL,
+        'chahak',
         '2026-08-15 01:30:00'
     ),
     -- Order 3
@@ -923,6 +936,7 @@ VALUES
         -1,
         'Customer order payment confirmed',
         3,
+        'fragy',
         '2026-08-20 05:32:00'
     ),
     -- Order 4: one movement per order item
@@ -933,6 +947,7 @@ VALUES
         -2,
         'Customer order payment confirmed',
         4,
+        'fragy',
         '2026-08-22 09:32:00'
     ),
     (
@@ -942,6 +957,7 @@ VALUES
         -1,
         'Customer order payment confirmed',
         4,
+        'fragy',
         '2026-08-22 09:32:00'
     ),
     (
@@ -951,6 +967,7 @@ VALUES
         -3,
         'Customer order payment confirmed',
         4,
+        'fragy',
         '2026-08-22 09:32:00'
     ),
     -- Order 5: the donut line
@@ -961,6 +978,7 @@ VALUES
         -1,
         'Customer order payment confirmed',
         5,
+        'fragy',
         '2026-08-25 12:32:00'
     ),
     -- Order 7: sold when paid, restored when the paid order was cancelled
@@ -971,6 +989,7 @@ VALUES
         -2,
         'Customer order payment confirmed',
         7,
+        'fragy',
         '2026-08-27 04:31:00'
     ),
     (
@@ -980,6 +999,7 @@ VALUES
         2,
         'Paid order #7 cancelled',
         7,
+        'fragy',
         '2026-08-27 05:00:00'
     );
 

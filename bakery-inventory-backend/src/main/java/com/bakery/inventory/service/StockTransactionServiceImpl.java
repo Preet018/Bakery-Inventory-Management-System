@@ -45,6 +45,7 @@ public class StockTransactionServiceImpl implements StockTransactionService {
                 transaction.getType(),
                 transaction.getQuantity(),
                 transaction.getReason(),
+                transaction.getChangedBy(),
                 transaction.getCreatedAt()
         );
     }

@@ -1,7 +1,7 @@
 -- =========================================================
 -- Artisan BaeCurry: database schema (reference snapshot)
 -- =========================================================
--- GENERATED from the Flyway migrations V1-V7 in
+-- GENERATED from the Flyway migrations V1-V8 in
 -- bakery-inventory-backend/src/main/resources/db/migration, which are the
 -- source of truth. Do not edit by hand; regenerate after adding a migration.
 --
@@ -255,6 +255,7 @@ CREATE TABLE `stock_transaction` (
   `quantity` int NOT NULL,
   `reason` varchar(255) DEFAULT NULL,
   `order_id` int DEFAULT NULL,
+  `changed_by` varchar(50) DEFAULT NULL,
   `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   KEY `fk_stock_transaction_inventory` (`inventory_id`),

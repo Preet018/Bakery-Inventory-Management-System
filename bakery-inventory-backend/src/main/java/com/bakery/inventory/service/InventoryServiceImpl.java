@@ -12,6 +12,7 @@ import com.bakery.inventory.exception.ResourceNotFoundException;
 import com.bakery.inventory.repository.InventoryRepository;
 import com.bakery.inventory.repository.OrderItemRepository;
 import com.bakery.inventory.repository.StockTransactionRepository;
+import com.bakery.inventory.security.CurrentUser;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -180,12 +181,16 @@ public class InventoryServiceImpl implements InventoryService {
             }
         }
 
+        // The buyer, not the signed-in user: Razorpay's webhook can confirm a payment with nobody signed in.
+        String buyer = order.getUser().getUsername();
+
         lockedItems.forEach((item, inventory) -> moveStock(
                 inventory,
                 -item.getQuantity(),
                 StockTransactionType.SALE,
                 "Customer order payment confirmed",
-                order
+                order,
+                buyer
         ));
 
         return true;
@@ -199,7 +204,8 @@ public class InventoryServiceImpl implements InventoryService {
                 item.getQuantity(),
                 StockTransactionType.CANCEL,
                 "Paid order #" + order.getId() + " cancelled",
-                order
+                order,
+                CurrentUser.username()
         ));
     }
 
@@ -224,12 +230,12 @@ public class InventoryServiceImpl implements InventoryService {
             );
         }
 
-        moveStock(inventory, quantityChange, transactionType, reason, null);
+        moveStock(inventory, quantityChange, transactionType, reason, null, CurrentUser.username());
 
         return mapToResponse(inventory, held);
     }
 
-    private void moveStock(Inventory inventory, int quantityChange, StockTransactionType type, String reason, CustomerOrder order) {
+    private void moveStock(Inventory inventory, int quantityChange, StockTransactionType type, String reason, CustomerOrder order, String changedBy) {
         inventory.setQuantity(inventory.getQuantity() + quantityChange);
         inventoryRepository.save(inventory);
 
@@ -240,6 +246,7 @@ public class InventoryServiceImpl implements InventoryService {
         transaction.setQuantity(quantityChange);
         transaction.setReason(reason);
         transaction.setOrder(order);
+        transaction.setChangedBy(changedBy);
         transaction.setCreatedAt(clock.instant());
 
         stockTransactionRepository.save(transaction);

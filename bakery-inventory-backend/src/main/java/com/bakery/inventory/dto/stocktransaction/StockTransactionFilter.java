@@ -7,7 +7,7 @@ import java.time.LocalDate;
 
 /**
  * Optional filters for stock history, bound from query parameters; null means "any". Dates are inclusive UTC days.
- * {@code q} matches the transaction number, the product name or the reason.
+ * {@code q} matches the transaction number, the product name, the reason or who made the change.
  */
 public record StockTransactionFilter(
         Integer productId,

@@ -10,6 +10,7 @@ import com.bakery.inventory.entity.Inventory;
 import com.bakery.inventory.entity.Product;
 import com.bakery.inventory.entity.StockTransaction;
 import com.bakery.inventory.entity.StockTransactionType;
+import com.bakery.inventory.entity.UserAccount;
 import com.bakery.inventory.exception.BusinessRuleException;
 import com.bakery.inventory.exception.InsufficientStockException;
 import com.bakery.inventory.repository.InventoryRepository;
@@ -186,6 +187,7 @@ class InventoryServiceImplTest {
         CustomerOrder order = new CustomerOrder();
         order.setId(500);
         order.setExpiresAt(expiresAt);
+        order.setUser(new UserAccount());
 
         OrderItem item = new OrderItem();
         item.setOrder(order);
