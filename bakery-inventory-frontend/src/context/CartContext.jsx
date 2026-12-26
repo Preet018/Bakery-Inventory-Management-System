@@ -14,7 +14,8 @@ export const CartProvider = ({ children }) => {
   const [cartItems, setCartItems] = useState(() => {
     try {
       const savedCart = localStorage.getItem('bakery_cart');
-      return savedCart ? JSON.parse(savedCart) : [];
+      const items = savedCart ? JSON.parse(savedCart) : [];
+      return Array.isArray(items) ? items : [];
     } catch {
       return [];
     }
@@ -22,11 +23,13 @@ export const CartProvider = ({ children }) => {
 
   const [cartNotice, setCartNotice] = useState(null);
 
-  // The latest cart, so validateCart can ask the server about exactly these products.
+  // The latest cart. Every change goes through updateCart, which works out the new cart straight away.
+  // React may run a setState callback later, so a result or notice must not be read out of one.
   const cartItemsRef = useRef(cartItems);
-  useEffect(() => {
-    cartItemsRef.current = cartItems;
-  }, [cartItems]);
+  const updateCart = useCallback((change) => {
+    cartItemsRef.current = change(cartItemsRef.current);
+    setCartItems(cartItemsRef.current);
+  }, []);
 
   // Sync cart state with localStorage
   useEffect(() => {
@@ -41,7 +44,7 @@ export const CartProvider = ({ children }) => {
   const validateCart = useCallback(async () => {
     try {
       // Only the products in the cart are fetched, not the whole catalog.
-      const cartIds = (cartItemsRef.current || []).map((item) => item.id);
+      const cartIds = cartItemsRef.current.map((item) => item.id);
       if (cartIds.length === 0) return;
 
       const products = await productService.getProductsByIds(cartIds);
@@ -52,10 +55,8 @@ export const CartProvider = ({ children }) => {
 
       let noticeMessage = null;
 
-      setCartItems((prevItems) => {
-        if (!prevItems || prevItems.length === 0) return prevItems;
-
-        return prevItems.map((item) => {
+      updateCart((prevItems) =>
+        prevItems.map((item) => {
           const serverProduct = productMap.get(item.id);
 
           if (!serverProduct || serverProduct.isActive === false) {
@@ -97,8 +98,8 @@ export const CartProvider = ({ children }) => {
             isOutOfStock: isOut,
             quantity: newQty,
           };
-        });
-      });
+        })
+      );
 
       if (noticeMessage) {
         setCartNotice(noticeMessage);
@@ -106,7 +107,7 @@ export const CartProvider = ({ children }) => {
     } catch (err) {
       console.error('Failed to validate cart with product catalog:', err);
     }
-  }, []);
+  }, [updateCart]);
 
   // Validate cart on initial mount/startup
   useEffect(() => {
@@ -128,7 +129,7 @@ export const CartProvider = ({ children }) => {
 
     let addedCount = 0;
 
-    setCartItems((prevItems) => {
+    updateCart((prevItems) => {
       const existingIndex = prevItems.findIndex((item) => item.id === product.id);
 
       if (existingIndex > -1) {
@@ -183,7 +184,7 @@ export const CartProvider = ({ children }) => {
   };
 
   const removeFromCart = (productId) => {
-    setCartItems((prevItems) => prevItems.filter((item) => item.id !== productId));
+    updateCart((prevItems) => prevItems.filter((item) => item.id !== productId));
   };
 
   // Quantity update enforcing 1 <= newQuantity <= availableQuantity
@@ -193,7 +194,7 @@ export const CartProvider = ({ children }) => {
       return; // Cannot become 0 or negative through controls
     }
 
-    setCartItems((prevItems) =>
+    updateCart((prevItems) =>
       prevItems.map((item) => {
         if (item.id !== productId) return item;
 
@@ -213,7 +214,7 @@ export const CartProvider = ({ children }) => {
   };
 
   const clearCart = () => {
-    setCartItems([]);
+    updateCart(() => []);
     setCartNotice(null);
     localStorage.removeItem('bakery_cart');
   };
