@@ -16,9 +16,13 @@ import java.util.Optional;
 public interface PaymentRepository extends JpaRepository<Payment, Integer> {
     Optional<Payment> findByOrderId(Integer orderId);
 
-    Optional<Payment> findByProviderOrderId(String providerOrderId);
+    // These two return only the id, so the caller's first look at the payment is the locked one. Loading the
+    // payment first and locking it second would keep the values from before the wait for the lock.
+    @Query("SELECT p.id FROM Payment p WHERE p.providerOrderId = :providerOrderId")
+    Optional<Integer> findIdByProviderOrderId(@Param("providerOrderId") String providerOrderId);
 
-    Optional<Payment> findByProviderPaymentId(String providerPaymentId);
+    @Query("SELECT p.id FROM Payment p WHERE p.providerPaymentId = :providerPaymentId")
+    Optional<Integer> findIdByProviderPaymentId(@Param("providerPaymentId") String providerPaymentId);
 
     List<Payment> findByPaymentStatus(PaymentStatus paymentStatus);
 

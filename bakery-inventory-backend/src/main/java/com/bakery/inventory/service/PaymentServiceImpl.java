@@ -9,6 +9,8 @@ import com.bakery.inventory.exception.PaymentRefundRequiredException;
 import com.bakery.inventory.exception.ResourceNotFoundException;
 import com.bakery.inventory.repository.CustomerOrderRepository;
 import com.bakery.inventory.repository.PaymentRepository;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
@@ -34,6 +36,7 @@ public class PaymentServiceImpl implements PaymentService {
     private final PaymentGateway paymentGateway;
     private final PaymentRepository paymentRepository;
     private final CustomerOrderRepository customerOrderRepository;
+    private final EntityManager entityManager;
 
     @Override
     @Transactional
@@ -163,20 +166,20 @@ public class PaymentServiceImpl implements PaymentService {
     @Override
     @Transactional(noRollbackFor = PaymentRefundRequiredException.class)
     public void processWebhookPaymentCaptured(String razorpayOrderId, String razorpayPaymentId) {
-        Payment payment = paymentRepository.findByProviderOrderId(razorpayOrderId).orElse(null);
+        Integer paymentId = paymentRepository.findIdByProviderOrderId(razorpayOrderId).orElse(null);
 
-        if (payment == null) {
+        if (paymentId == null) {
             log.warn("Razorpay capture for unknown order {}", razorpayOrderId);
             return;
         }
 
-        confirmPayment(findForUpdate(payment.getId()), razorpayPaymentId);
+        confirmPayment(findForUpdate(paymentId), razorpayPaymentId);
     }
 
     @Override
     @Transactional
     public void processWebhookRefundProcessed(String razorpayPaymentId) {
-        paymentRepository.findByProviderPaymentId(razorpayPaymentId).ifPresent(payment -> {
+        paymentRepository.findIdByProviderPaymentId(razorpayPaymentId).map(this::findForUpdate).ifPresent(payment -> {
             payment.setPaymentStatus(PaymentStatus.REFUNDED);
             payment.setUpdatedAt(clock.instant());
             paymentRepository.save(payment);
@@ -255,7 +258,10 @@ public class PaymentServiceImpl implements PaymentService {
             return mapToResponse(payment, null);
         }
 
+        // Waits for a cancellation in progress and then reads the order as it left it.
         CustomerOrder order = payment.getOrder();
+        entityManager.refresh(order, LockModeType.PESSIMISTIC_WRITE);
+
         Instant now = clock.instant();
 
         payment.setProviderPaymentId(providerPaymentId);

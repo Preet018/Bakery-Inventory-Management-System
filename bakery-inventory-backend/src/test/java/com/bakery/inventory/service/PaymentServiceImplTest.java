@@ -16,6 +16,7 @@ import com.bakery.inventory.exception.BusinessRuleException;
 import com.bakery.inventory.exception.PaymentRefundRequiredException;
 import com.bakery.inventory.repository.CustomerOrderRepository;
 import com.bakery.inventory.repository.PaymentRepository;
+import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -49,6 +50,9 @@ class PaymentServiceImplTest {
 
     @Mock
     private CustomerOrderRepository customerOrderRepository;
+
+    @Mock
+    private EntityManager entityManager;
 
     @Spy
     private Clock clock = Clock.systemUTC();

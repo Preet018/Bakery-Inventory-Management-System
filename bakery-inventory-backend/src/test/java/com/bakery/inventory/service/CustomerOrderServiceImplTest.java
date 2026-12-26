@@ -215,7 +215,7 @@ class CustomerOrderServiceImplTest {
     void updateOrderStatus_shouldNotConfirmUnpaidOrder() {
         CustomerOrder order = createOrder(500, createCustomer(1), OrderStatus.PENDING_PAYMENT);
 
-        when(customerOrderRepository.findById(500)).thenReturn(Optional.of(order));
+        when(customerOrderRepository.findByIdForUpdate(500)).thenReturn(Optional.of(order));
 
         assertThrows(BusinessRuleException.class,
                 () -> customerOrderService.updateOrderStatus(500, OrderStatus.CONFIRMED));
@@ -458,7 +458,7 @@ class CustomerOrderServiceImplTest {
                         OrderStatus.PLACED
                 );
 
-        when(customerOrderRepository.findById(500))
+        when(customerOrderRepository.findByIdForUpdate(500))
                 .thenReturn(Optional.of(order));
 
         BusinessRuleException exception =

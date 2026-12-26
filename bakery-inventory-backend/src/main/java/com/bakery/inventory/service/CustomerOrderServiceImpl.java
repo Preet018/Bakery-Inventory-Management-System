@@ -252,7 +252,8 @@ public class CustomerOrderServiceImpl implements CustomerOrderService {
         @Override
         @Transactional
         public CustomerOrderResponse updateOrderStatus(Integer id, OrderStatus newStatus) {
-                CustomerOrder order = customerOrderRepository.findById(id)
+                // Locked, so an order being cancelled at the same moment can't be moved on as well.
+                CustomerOrder order = customerOrderRepository.findByIdForUpdate(id)
                                 .orElseThrow(() ->
                                          new ResourceNotFoundException(
                                                  "Order not found with id: " + id

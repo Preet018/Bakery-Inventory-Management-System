@@ -2,6 +2,7 @@ package com.bakery.inventory.service;
 
 import com.bakery.inventory.TestFixtures;
 import com.bakery.inventory.dto.customerorder.CustomerOrderResponse;
+import com.bakery.inventory.dto.payment.PaymentGatewayVerification;
 import com.bakery.inventory.dto.stocktransaction.StockTransactionFilter;
 import com.bakery.inventory.entity.*;
 import com.bakery.inventory.exception.InsufficientStockException;
@@ -42,6 +43,7 @@ class CheckoutFlowIntegrationTest {
     @Autowired private TestFixtures fixtures;
     @Autowired private CustomerOrderService customerOrderService;
     @Autowired private InventoryService inventoryService;
+    @Autowired private PaymentService paymentService;
     @Autowired private InventoryRepository inventoryRepository;
     @Autowired private CustomerOrderRepository customerOrderRepository;
     @Autowired private PaymentRepository paymentRepository;
@@ -185,5 +187,52 @@ class CheckoutFlowIntegrationTest {
                 PageRequest.of(0, 10));
         assertEquals(1, restock.getTotalElements());
         assertEquals(2, restock.getContent().getFirst().getQuantity());
+    }
+
+    /** Runs {@code other} on another thread while the browser's payment check holds the payment's lock. */
+    private Future<?> payWhile(CustomerOrderResponse order, Runnable other) {
+        ExecutorService executor = Executors.newSingleThreadExecutor();
+        List<Future<?>> started = new ArrayList<>();
+
+        when(paymentGateway.verifyPayment(any(), any(), any(), any(), any())).thenAnswer(call -> {
+            started.add(executor.submit(other));
+            Thread.sleep(700); // long enough for the other thread to read what it can and wait for the lock
+            return new PaymentGatewayVerification(call.getArgument(1), true);
+        });
+
+        try {
+            pay(order);
+        } finally {
+            executor.shutdown();
+        }
+        return started.getFirst();
+    }
+
+    @Test
+    void browserAndWebhookConfirmingTogetherKeepTheOrderAndTheMoney() throws Exception {
+        Product product = productWithStock(5);
+        CustomerOrderResponse order = order(product, 2);
+
+        payWhile(order, () -> paymentService.processWebhookPaymentCaptured(
+                order.getPayment().getProviderOrderId(), "pay_" + order.getId())).get(20, TimeUnit.SECONDS);
+
+        assertEquals(PaymentStatus.PAID, paymentRepository.findByOrderId(order.getId()).orElseThrow().getPaymentStatus());
+        assertEquals(OrderStatus.PLACED, customerOrderRepository.findById(order.getId()).orElseThrow().getOrderStatus());
+        assertEquals(3, stock(product));
+        verify(paymentGateway, never()).initiateRefund(any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void anOrderCancelledWhileItIsBeingPaidIsRefunded() {
+        Product product = productWithStock(5);
+        CustomerOrderResponse order = order(product, 2);
+
+        // The cancellation only needs the order, so it finishes while the payment is still being checked.
+        assertThrows(PaymentRefundRequiredException.class, () -> payWhile(order,
+                () -> customerOrderService.cancelOrder(order.getId(), customer.user().getId(), RoleName.CUSTOMER)));
+
+        assertEquals(PaymentStatus.REFUNDED, paymentRepository.findByOrderId(order.getId()).orElseThrow().getPaymentStatus());
+        assertEquals(OrderStatus.CANCELLED, customerOrderRepository.findById(order.getId()).orElseThrow().getOrderStatus());
+        assertEquals(5, stock(product));
     }
 }
