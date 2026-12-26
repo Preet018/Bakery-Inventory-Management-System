@@ -225,11 +225,6 @@ a:hover {
     padding: 3px 4px;
     gap: 0.15rem;
   }
-  .nav-link {
-    padding: 0.42rem 0.65rem;
-    font-size: 0.81rem;
-    gap: 0.35rem;
-  }
   .brand-title {
     font-size: 1.02rem;
   }
@@ -2368,6 +2363,63 @@ input[type="password"]::-webkit-credentials-auto-fill-button {
 .navbar-admin .navbar-container {
   max-width: 1600px;
   padding: 0.65rem 2.5rem;
+}
+
+/* Laptop widths: the staff menus have more links than the storefront, so they tighten up to stay on one
+   line without running off the page. Below 961px the collapsible menu takes over. */
+@media (min-width: 961px) and (max-width: 1440px) {
+  .navbar-admin .navbar-container {
+    padding: 0.5rem 1rem;
+    gap: 0.75rem;
+  }
+
+  .navbar-admin .nav-link {
+    padding: 0.42rem 0.65rem;
+    font-size: 0.81rem;
+    gap: 0.35rem;
+  }
+}
+
+/* A long username is cut short rather than pushing the logout button off the page. */
+@media (min-width: 961px) and (max-width: 1520px) {
+  .navbar-admin .user-name,
+  .navbar-inventory .user-name {
+    max-width: 6rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .navbar-inventory .user-name {
+    max-width: 9rem;
+  }
+}
+
+@media (min-width: 961px) and (max-width: 1279px) {
+  .navbar-admin .nav-link {
+    padding: 0.42rem 0.4rem;
+    gap: 0.3rem;
+  }
+}
+
+@media (min-width: 961px) and (max-width: 1240px) {
+  .navbar-inventory .navbar-container {
+    padding: 0.5rem 1rem;
+    gap: 0.75rem;
+  }
+}
+
+/* On the narrowest of these the logo stays, but the name beside it makes way for the links. */
+@media (min-width: 961px) and (max-width: 1199px) {
+  .navbar-admin .brand-text {
+    display: none;
+  }
+}
+
+@media (min-width: 961px) and (max-width: 1100px) {
+  .navbar-inventory .brand-text {
+    display: none;
+  }
 }
 
 /* Dashboard Header & Controls */
