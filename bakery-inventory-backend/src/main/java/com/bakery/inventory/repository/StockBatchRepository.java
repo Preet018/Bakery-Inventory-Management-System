@@ -51,11 +51,17 @@ public interface StockBatchRepository extends JpaRepository<StockBatch, Integer>
              WHERE b.quantity > 0
                AND (:productId IS NULL OR p.id = :productId)
                AND (:expiresBy IS NULL OR b.expiresOn <= :expiresBy)
+               AND (:text IS NULL
+                    OR b.id = :textId
+                    OR LOWER(p.name) LIKE LOWER(CONCAT('%', :text, '%'))
+                    OR LOWER(s.name) LIKE LOWER(CONCAT('%', :text, '%')))
             """;
 
-    /** Batches with units left; null filters mean any. expiresBy includes batches that have already expired. */
-    @Query(value = "SELECT b FROM StockBatch b JOIN FETCH b.inventory i JOIN FETCH i.product p LEFT JOIN FETCH b.supplier"
+    /** Batches with units left; null filters mean any. expiresBy includes batches that have already expired;
+     * text matches the batch number, product name or supplier name. */
+    @Query(value = "SELECT b FROM StockBatch b JOIN FETCH b.inventory i JOIN FETCH i.product p LEFT JOIN FETCH b.supplier s"
             + IN_STOCK_MATCHING + EARLIEST_EXPIRY_FIRST,
-            countQuery = "SELECT COUNT(b) FROM StockBatch b JOIN b.inventory i JOIN i.product p" + IN_STOCK_MATCHING)
-    Page<StockBatch> search(@Param("productId") Integer productId, @Param("expiresBy") LocalDate expiresBy, Pageable pageable);
+            countQuery = "SELECT COUNT(b) FROM StockBatch b JOIN b.inventory i JOIN i.product p LEFT JOIN b.supplier s" + IN_STOCK_MATCHING)
+    Page<StockBatch> search(@Param("productId") Integer productId, @Param("expiresBy") LocalDate expiresBy,
+                            @Param("text") String text, @Param("textId") Integer textId, Pageable pageable);
 }

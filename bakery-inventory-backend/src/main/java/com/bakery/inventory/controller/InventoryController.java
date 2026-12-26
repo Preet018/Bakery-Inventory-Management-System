@@ -71,7 +71,7 @@ public class InventoryController {
 
     /**
      * Batches with units left, earliest expiry first: ?productId=3 for one product, ?expiringWithin=3 for those
-     * expiring in the next 3 days or already expired.
+     * expiring in the next 3 days or already expired, ?q= for a batch number, product or supplier name.
      */
     @GetMapping("/batches")
     public ResponseEntity<PagedModel<StockBatchResponse>> getBatches(
@@ -79,11 +79,12 @@ public class InventoryController {
             @RequestParam(required = false)
             @PositiveOrZero(message = "expiringWithin cannot be negative")
             @Max(value = 365, message = "expiringWithin cannot be more than 365 days") Integer expiringWithin,
+            @RequestParam(required = false) String q,
             @PageableDefault Pageable pageable) {
         // Always in selling order, so the client can't choose another.
         Pageable page = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize());
 
-        return ResponseEntity.ok(new PagedModel<>(inventoryService.getBatches(productId, expiringWithin, page)));
+        return ResponseEntity.ok(new PagedModel<>(inventoryService.getBatches(productId, expiringWithin, q, page)));
     }
 
     /** Takes everything left of the batch out of stock, recorded as damage. */

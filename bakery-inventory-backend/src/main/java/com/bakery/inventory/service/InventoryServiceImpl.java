@@ -192,11 +192,12 @@ public class InventoryServiceImpl implements InventoryService {
 
     @Override
     @Transactional(readOnly = true)
-    public Page<StockBatchResponse> getBatches(Integer productId, Integer expiringWithinDays, Pageable pageable) {
+    public Page<StockBatchResponse> getBatches(Integer productId, Integer expiringWithinDays, String text, Pageable pageable) {
         LocalDate today = LocalDate.now(clock);
         LocalDate expiresBy = expiringWithinDays == null ? null : today.plusDays(expiringWithinDays);
 
-        return stockBatchRepository.search(productId, expiresBy, pageable).map(batch -> mapToResponse(batch, today));
+        return stockBatchRepository.search(productId, expiresBy, SearchText.text(text), SearchText.id(text), pageable)
+                .map(batch -> mapToResponse(batch, today));
     }
 
     @Override

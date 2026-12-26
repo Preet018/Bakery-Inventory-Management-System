@@ -127,7 +127,7 @@ class StockBatchIntegrationTest {
         customerOrderService.cancelOrder(order.getId(), customer.user().getId(), RoleName.CUSTOMER);
 
         assertEquals(3, left(dated));
-        List<StockBatchResponse> batches = inventoryService.getBatches(product.getId(), null, PageRequest.of(0, 20)).getContent();
+        List<StockBatchResponse> batches = inventoryService.getBatches(product.getId(), null, null, PageRequest.of(0, 20)).getContent();
         assertEquals(2, batches.size());
         assertNull(batches.getLast().expiresOn());
         assertEquals(2, batches.getLast().quantity());
@@ -223,10 +223,27 @@ class StockBatchIntegrationTest {
         fixtures.addBatch(product, 1, today.plusDays(4));
         fixtures.addBatch(product, 1, null);
 
-        List<StockBatchResponse> expiring = inventoryService.getBatches(product.getId(), 3, PageRequest.of(0, 20)).getContent();
+        List<StockBatchResponse> expiring = inventoryService.getBatches(product.getId(), 3, null, PageRequest.of(0, 20)).getContent();
 
         assertEquals(List.of(expired.getId(), soon.getId()), expiring.stream().map(StockBatchResponse::id).toList());
         assertEquals(List.of(-2L, 3L), expiring.stream().map(StockBatchResponse::daysLeft).toList());
+    }
+
+    @Test
+    void batchesCanBeSearchedByNumberProductOrSupplier() {
+        StockBatch undated = fixtures.addBatch(product, 1, null);
+        inventoryService.purchaseStock(product.getId(),
+                new StockPurchaseRequest(2, null, product.getSupplier().getId(), null, null));
+
+        // One batch has no supplier; it must still be found by its product.
+        assertEquals(2, search(product.getName().toUpperCase()));
+        assertEquals(1, search(product.getSupplier().getName()));
+        assertTrue(inventoryService.getBatches(product.getId(), null, "#" + undated.getId(), PageRequest.of(0, 20)).getContent().stream()
+                .anyMatch(batch -> batch.id().equals(undated.getId())));
+    }
+
+    private long search(String text) {
+        return inventoryService.getBatches(null, null, text, PageRequest.of(0, 20)).getTotalElements();
     }
 
     @Test

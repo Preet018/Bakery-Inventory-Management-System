@@ -123,7 +123,7 @@ class QueryCountIntegrationTest {
         assertEquals(1, statementsFor(() -> inventoryService.summarizeInventory(null, "it-product")));
 
         // batches with products and suppliers + count
-        assertEquals(2, statementsFor(() -> inventoryService.getBatches(null, null, ONE)));
+        assertEquals(2, statementsFor(() -> inventoryService.getBatches(null, null, "it-product", ONE)));
 
         // transactions with products + count
         assertEquals(2, statementsFor(() -> stockTransactionService.searchTransactions(ANY_TRANSACTION, ONE)));

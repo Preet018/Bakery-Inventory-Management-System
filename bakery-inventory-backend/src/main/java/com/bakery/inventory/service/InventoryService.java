@@ -32,9 +32,10 @@ public interface InventoryService {
 
     /**
      * Batches that still have units, earliest expiry first. Null filters mean any; expiringWithinDays also
-     * includes batches that have already expired (0 means today is their last day).
+     * includes batches that have already expired (0 means today is their last day). Text matches the batch
+     * number, product name or supplier name.
      */
-    Page<StockBatchResponse> getBatches(Integer productId, Integer expiringWithinDays, Pageable pageable);
+    Page<StockBatchResponse> getBatches(Integer productId, Integer expiringWithinDays, String text, Pageable pageable);
 
     /** Takes everything left of a batch out of stock and records it as damage. */
     InventoryResponse writeOffBatch(Integer batchId);
