@@ -15,7 +15,7 @@ inventory managers and the admin.
 </div>
 
 It talks to the Spring Boot API in [`bakery-inventory-backend`](../bakery-inventory-backend).
-Also uses Lucide icons, and Oxlint for linting.
+Also uses Lucide icons, Oxlint for linting, and Vitest with React Testing Library for tests.
 
 ---
 
@@ -42,6 +42,8 @@ app anywhere else, add that origin to the backend's `CORS_ALLOWED_ORIGINS`.
 | `npm run build` | Production build into `dist/` |
 | `npm run preview` | Serve the production build locally |
 | `npm run lint` | Lint with Oxlint |
+| `npm test` | Run the tests once. No backend needed, but Node.js 22.12+ is |
+| `npm run test:watch` | Re-run tests as files change |
 
 ### Environment variables
 
@@ -75,6 +77,9 @@ app anywhere else, add that origin to the backend's `CORS_ALLOWED_ORIGINS`.
 
 Only inventory managers can move an order through its statuses; the admin sees the status and can
 cancel. The server enforces every role rule; the frontend only hides what a role can't use.
+
+The inventory and admin pages are downloaded the first time someone opens one, so customers never load
+them.
 
 ---
 
@@ -131,7 +136,10 @@ src/
 │   ├── inventory/ dashboard, stock, stock history, suppliers
 │   └── admin/     overview, orders, products, categories, users
 ├── services/      one module per API area
+├── test/          test setup and helpers
 ├── utils/         API errors, roles, paging helpers
 ├── App.jsx        routes and role guards
 └── index.css      all styles
 ```
+
+Tests sit next to the file they cover, as `*.test.js` or `*.test.jsx`.

@@ -20,7 +20,7 @@ units, and every stock change is recorded.
 ![MySQL](https://img.shields.io/badge/MySQL-8-4479A1?style=for-the-badge&logo=mysql&logoColor=white)
 ![Redis](https://img.shields.io/badge/Redis-7-DC382D?style=for-the-badge&logo=redis&logoColor=white)
 ![Razorpay](https://img.shields.io/badge/Payments-Razorpay-0C2451?style=for-the-badge&logo=razorpay&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-114_passing-2EA44F?style=for-the-badge)
+![Tests](https://img.shields.io/badge/tests-180_passing-2EA44F?style=for-the-badge)
 
 [Features](#-features) ·
 [Engineering highlights](#-engineering-highlights) ·
@@ -210,7 +210,7 @@ flowchart LR
 | **Cache / temporary state** | Redis 7 (one-time codes, refresh tokens, rate limits, webhook de-duplication) |
 | **Payments** | Razorpay Checkout, signature verification and webhooks |
 | **Maps** | Google Maps Places, for picking delivery addresses |
-| **Testing** | JUnit 5, Spring Boot Test, MockMvc, Mockito |
+| **Testing** | JUnit 5, Spring Boot Test, MockMvc, Mockito, Vitest, React Testing Library |
 
 ---
 
@@ -365,13 +365,15 @@ All list endpoints are paged: `?page=0&size=20&sort=field,asc` (at most 100 per 
 
 ## 🧪 Testing
 
+**Backend**
+
 ```bash
 docker compose up -d                 # Redis
 cd bakery-inventory-backend
 ./mvnw clean test
 ```
 
-**114 tests** cover:
+114 tests cover:
 - checkout and stock holds, including a concurrent-buyers test
 - payments and refunds
 - sessions and token rotation
@@ -383,7 +385,15 @@ cd bakery-inventory-backend
 Tests use a separate database, `bakery_inventory_test` (created automatically), and Redis database 15,
 so your development data is untouched.
 
-Frontend checks: `npm run lint` and `npm run build`.
+**Frontend**
+
+```bash
+cd bakery-inventory-frontend
+npm test
+```
+
+66 tests cover the cart, session renewal, checkout and payment retries, delayed search, and which pages
+each role can open. They need Node.js 22.12+ but no backend. Other checks: `npm run lint` and `npm run build`.
 
 ---
 
