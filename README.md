@@ -284,9 +284,10 @@ Open **http://localhost:5173**. Customers can sign up from the storefront; the a
 
 `Database/dummy_data.sql` fills the database with sample users, categories, suppliers, products,
 stock, orders and stock history. It **truncates every table first, user accounts included**; the
-sample accounts and their passwords are listed at the top of the file. Use it only on a development
-database, after the backend has started once (so Flyway has created the schema). Then copy the sample
-product photos into the backend's upload folder:
+sample accounts and their made-up passwords are listed in the file. Their `example.com` addresses
+can't receive mail; the file shows how to use your own. Use it only on a development database, after
+the backend has started once (so Flyway has created the schema). Then copy the sample product photos
+into the backend's upload folder:
 
 ```bash
 mysql -u <user> -p < Database/dummy_data.sql
@@ -315,7 +316,7 @@ Let Flyway build the schema; never create the tables yourself.
    ```bash
    mysql -u <user> -p < Database/dummy_data.sql
    ```
-   This replaces the admin account with the sample one listed at the top of the file.
+   This replaces the admin account with the sample one listed in the file.
 
 > [!WARNING]
 > Don't build the database with `Database/db_bakery-inventory.sql`. Flyway would find tables with no

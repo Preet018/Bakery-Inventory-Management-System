@@ -1,6 +1,6 @@
 USE bakery_inventory;
 
--- Run this after the backend has started once, so Flyway (V1-V7) has created the schema.
+-- Run this after the backend has started once, so Flyway (V1-V9) has created the schema.
 -- Short-lived data (OTP codes, pending sign-ups, refresh tokens, rate limits) lives in Redis,
 -- so there is nothing to seed for it here.
 --
@@ -51,11 +51,16 @@ VALUES
 -- Four users: one per role, plus 'ghost', an inventory manager whose email
 -- was never verified (email_verified = FALSE).
 --
--- Passwords:
+-- Made-up passwords, for a local database only:
 --
--- admin   -> bae curry plzz
--- fragy   -> fragy2002
--- chahak  -> chahak02
+-- admin   -> sample-admin
+-- fragy   -> sample-customer
+-- chahak  -> sample-manager
+-- ghost   -> sample-ghost (can't sign in until the email is verified)
+--
+-- The example.com addresses can't receive mail. To get one-time codes or order emails for an
+-- account, change its email to your own after loading, without committing it:
+--   UPDATE user_account SET email = '<your address>' WHERE username = 'fragy';
 --
 -- Hashes are BCrypt.
 
@@ -73,8 +78,8 @@ VALUES
     (
         1,
         'admin',
-        '$2a$10$RpofppVHNhz5B8J5V6oNUehwgbCIKBLZdOvR7lNhHaiwue3RShvTO',
-        'chandrakarpreet.1100@gmail.com',
+        '$2a$10$MqJVilDad/8lnnJr41XmP.TpgsyXpGa8Hz4XE0Sg4MEHGd.ouxq5q',
+        'admin@example.com',
         TRUE,
         TRUE,
         1
@@ -82,8 +87,8 @@ VALUES
     (
         2,
         'fragy',
-        '$2a$10$/KQTkYmBg084NGHWW6MjGedaP1A3Ib3eCcwdFpmTuNEObsMTji9/y',
-        'fragypreet.1100@gmail.com',
+        '$2a$10$Mg7YtOXCNMqXcSG/fbv0L.q1Zc/T3WnX0vydZUKbxplzyYICzJPO.',
+        'fragy@example.com',
         TRUE,
         TRUE,
         3
@@ -91,8 +96,8 @@ VALUES
     (
         3,
         'chahak',
-        '$2a$10$4iyesudZuCETRWHGGU4BTOqgFTmnj8crrODC0LeFHnombNLQL1Ow.',
-        'fragy2002op@gmail.com',
+        '$2a$10$IarWYlhLUo2uPT7s0jlN5uy3Ne3RW1Q/elehsNdkJbu4cSsVGUTOO',
+        'chahak@example.com',
         TRUE,
         TRUE,
         2
@@ -100,8 +105,8 @@ VALUES
     (
         4,
         'ghost',
-        '$2a$10$4iyesudZuCETRWHGGU4BTOqgFTmnj8crrODC0LeFHnombNLQL1Ow.',
-        'fragy.1100@gmail.com',
+        '$2a$10$acYEHiZiufSnFYhrhakgC.xKco7RrJgUpNkwk8O/nsbHPDHk/MfkO',
+        'ghost@example.com',
         FALSE,
         TRUE,
         2
