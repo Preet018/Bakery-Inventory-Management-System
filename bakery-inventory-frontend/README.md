@@ -70,6 +70,7 @@ app anywhere else, add that origin to the backend's `CORS_ALLOWED_ORIGINS`.
 | `/inventory/dashboard` | Operations dashboard | Inventory manager |
 | `/inventory/orders` · `/admin/orders` | Orders: search, status tabs, fulfilment | Inventory manager, admin |
 | `/inventory/manage` | Stock levels and stock operations | Inventory manager, admin |
+| `/inventory/batches` | Batches by expiry date, write-off | Inventory manager, admin |
 | `/inventory/history` | Stock movement history | Inventory manager, admin |
 | `/inventory/suppliers` | Suppliers | Inventory manager, admin |
 | `/admin` | Admin overview | Admin |
@@ -133,7 +134,7 @@ src/
 ├── pages/
 │   ├── public/    home, product detail, sign in, sign up, email verification
 │   ├── customer/  cart, checkout, orders, account
-│   ├── inventory/ dashboard, stock, stock history, suppliers
+│   ├── inventory/ dashboard, stock, batches, stock history, suppliers
 │   └── admin/     overview, orders, products, categories, users
 ├── services/      one module per API area
 ├── test/          test setup and helpers

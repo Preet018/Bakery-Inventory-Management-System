@@ -33,6 +33,7 @@ describe('page access', () => {
     ['ADMIN', '/inventory/manage', 'Manage Bakery Inventory'],
     ['INVENTORY_MANAGER', '/inventory/dashboard', 'Inventory Operations Center'],
     ['INVENTORY_MANAGER', '/inventory/orders', 'Customer Order Management'],
+    ['INVENTORY_MANAGER', '/inventory/batches', 'Stock Batches & Expiry'],
     ['INVENTORY_MANAGER', '/inventory/history', 'Stock Transaction Audit Logs'],
     ['INVENTORY_MANAGER', '/inventory/suppliers', 'Supplier Management'],
     ['CUSTOMER', '/account', 'My Account'],

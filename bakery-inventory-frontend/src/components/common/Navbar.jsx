@@ -194,7 +194,7 @@ export const Navbar = () => {
 
                 <Link
                   to="/inventory/manage"
-                  className={`nav-link ${location.pathname === '/inventory/manage' || location.pathname === '/inventory/items' || location.pathname === '/inventory/history' || location.pathname === '/inventory/suppliers' || location.pathname.startsWith('/inventory/manage/') || location.pathname.startsWith('/inventory/history/') || location.pathname.startsWith('/inventory/suppliers/') ? 'active' : ''}`}
+                  className={`nav-link ${location.pathname === '/inventory/manage' || location.pathname === '/inventory/items' || location.pathname === '/inventory/batches' || location.pathname === '/inventory/history' || location.pathname === '/inventory/suppliers' || location.pathname.startsWith('/inventory/manage/') || location.pathname.startsWith('/inventory/history/') || location.pathname.startsWith('/inventory/suppliers/') ? 'active' : ''}`}
                   onClick={handleNavClick}
                 >
                   <Package size={17} className="nav-icon" />
@@ -262,7 +262,7 @@ export const Navbar = () => {
 
                 <Link
                   to="/inventory/manage"
-                  className={`nav-link ${location.pathname === '/inventory/manage' || location.pathname === '/inventory/items' || location.pathname === '/inventory/history' || location.pathname === '/inventory/suppliers' || location.pathname.startsWith('/inventory/manage/') || location.pathname.startsWith('/inventory/history/') || location.pathname.startsWith('/inventory/suppliers/') ? 'active' : ''}`}
+                  className={`nav-link ${location.pathname === '/inventory/manage' || location.pathname === '/inventory/items' || location.pathname === '/inventory/batches' || location.pathname === '/inventory/history' || location.pathname === '/inventory/suppliers' || location.pathname.startsWith('/inventory/manage/') || location.pathname.startsWith('/inventory/history/') || location.pathname.startsWith('/inventory/suppliers/') ? 'active' : ''}`}
                   onClick={handleNavClick}
                 >
                   <Package size={17} className="nav-icon" />

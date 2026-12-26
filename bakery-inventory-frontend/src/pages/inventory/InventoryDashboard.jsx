@@ -12,6 +12,7 @@ import {
   CheckCircle2,
   Sliders,
   RefreshCw,
+  CalendarClock,
   History,
   Truck,
   ArrowUpRight,
@@ -202,6 +203,10 @@ export const InventoryDashboard = () => {
             <RefreshCw className={refreshing ? 'spinner' : ''} size={16} />
             <span>{refreshing ? 'Refreshing...' : 'Refresh'}</span>
           </button>
+
+          <Link to="/inventory/batches" className="btn-secondary nav-action-btn">
+            <CalendarClock size={16} /> Batches & Expiry
+          </Link>
 
           <Link to="/inventory/history" className="btn-secondary nav-action-btn">
             <History size={16} /> Stock History
@@ -522,6 +527,14 @@ export const InventoryDashboard = () => {
                             title={`${reservedStock} units reserved for unfulfilled customer orders`}
                           >
                             ({reservedStock} reserved)
+                          </span>
+                        )}
+                        {item.expiredQuantity > 0 && (
+                          <span
+                            className="reserved-stock-tag"
+                            title={`${item.expiredQuantity} units are past their expiry date and are no longer sold`}
+                          >
+                            ({item.expiredQuantity} expired)
                           </span>
                         )}
                       </div>

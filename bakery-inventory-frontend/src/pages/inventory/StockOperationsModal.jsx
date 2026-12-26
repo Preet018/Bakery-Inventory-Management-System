@@ -1,6 +1,9 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { inventoryService } from '../../services/inventoryService';
+import { supplierService } from '../../services/supplierService';
+import { CustomSelect } from '../../components/common/CustomSelect';
 import { getErrorMessage } from '../../utils/apiError';
+import { pageContent } from '../../utils/paging';
 import {
   X,
   Package,
@@ -12,6 +15,12 @@ import {
   Search,
   Info,
 } from 'lucide-react';
+
+/** Today as YYYY-MM-DD in the browser's own time zone (toISOString would give the UTC day). */
+const todayLocal = () => {
+  const now = new Date();
+  return [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((part) => String(part).padStart(2, '0')).join('-');
+};
 
 /**
  * StockOperationsModal Component
@@ -51,8 +60,23 @@ export const StockOperationsModal = ({
     product?.minimumStock ?? 5
   );
 
+  // Optional details of the delivery (Stock In only)
+  const [suppliers, setSuppliers] = useState([]);
+  const [supplierId, setSupplierId] = useState('');
+  const [unitCost, setUnitCost] = useState('');
+  const [expiresOn, setExpiresOn] = useState('');
+
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
+
+  // The supplier is optional, so a failed load leaves the rest of the form usable.
+  useEffect(() => {
+    if (operationType !== 'PURCHASE') return;
+    supplierService
+      .searchSuppliers({ page: 0, size: 100, active: true, sort: 'name' })
+      .then((data) => setSuppliers(pageContent(data)))
+      .catch((err) => console.error('Failed to load suppliers:', err));
+  }, [operationType]);
 
   // Close dropdown on click outside
   useEffect(() => {
@@ -110,6 +134,7 @@ export const StockOperationsModal = ({
   const currentTotalStock =
     selectedProduct?.totalQuantity ?? selectedProduct?.quantity ?? 0;
   const reservedStock = selectedProduct?.reservedQuantity ?? 0;
+  const expiredStock = selectedProduct?.expiredQuantity ?? 0;
   const currentAvailableStock =
     selectedProduct?.availableQuantity ??
     Math.max(currentTotalStock - reservedStock, 0);
@@ -168,6 +193,9 @@ export const StockOperationsModal = ({
         await inventoryService.purchaseStock(targetId, {
           quantity: Number(quantity),
           reason: trimmedReason,
+          supplierId: supplierId || undefined,
+          unitCost: unitCost === '' ? undefined : Number(unitCost),
+          expiresOn: expiresOn || undefined,
         });
       } else if (operationType === 'ADJUST') {
         // Backend StockAdjustmentRequest expects { targetQuantity, reason }
@@ -335,6 +363,11 @@ export const StockOperationsModal = ({
                       <span className="stock-hint">
                         Total: <strong>{currentTotalStock}</strong> | Available:{' '}
                         <strong>{currentAvailableStock}</strong>
+                        {expiredStock > 0 && (
+                          <>
+                            {' '}| Expired: <strong>{expiredStock}</strong>
+                          </>
+                        )}
                       </span>
                     </div>
                   </div>
@@ -557,6 +590,57 @@ export const StockOperationsModal = ({
                   autoFocus={Boolean(selectedProduct)}
                 />
               </div>
+
+              {operationType === 'PURCHASE' && (
+                <>
+                  <div className="modal-form-grid-2">
+                    <div className="form-group">
+                      <label htmlFor="operation-expiry-input">
+                        Expiry Date (Optional)
+                      </label>
+                      <input
+                        id="operation-expiry-input"
+                        type="date"
+                        className="form-control"
+                        min={todayLocal()}
+                        value={expiresOn}
+                        onChange={(e) => setExpiresOn(e.target.value)}
+                      />
+                      <span className="input-hint">Last day it can be sold.</span>
+                    </div>
+
+                    <div className="form-group">
+                      <label htmlFor="operation-cost-input">
+                        Cost per Unit in ₹ (Optional)
+                      </label>
+                      <input
+                        id="operation-cost-input"
+                        type="number"
+                        min={0}
+                        max={99999999.99}
+                        step="0.01"
+                        placeholder="e.g. 45.50"
+                        value={unitCost}
+                        onChange={(e) => setUnitCost(e.target.value)}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="form-group">
+                    <label>Supplier (Optional)</label>
+                    <CustomSelect
+                      id="operation-supplier"
+                      className="modal-custom-select"
+                      options={[
+                        { value: '', label: 'Not specified' },
+                        ...suppliers.map((s) => ({ value: s.id, label: s.name })),
+                      ]}
+                      value={supplierId}
+                      onChange={setSupplierId}
+                    />
+                  </div>
+                </>
+              )}
 
               <div className="form-group">
                 <label htmlFor="operation-reason-input">

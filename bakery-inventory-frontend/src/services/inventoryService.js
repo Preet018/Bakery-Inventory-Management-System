@@ -42,9 +42,22 @@ export const inventoryService = {
     return response.data;
   },
 
+  // One page of batches that still have units, earliest expiry first. Returns { content, page }.
+  // Filters: q (#batch id, product, supplier), productId, expiringWithin (days; includes expired batches).
+  getBatches: async (options = {}) => {
+    const response = await axiosInstance.get('/api/inventory/batches', { params: listParams(options) });
+    return response.data;
+  },
+
+  // Take everything left of a batch out of stock, recorded as damage
+  writeOffBatch: async (batchId) => {
+    const response = await axiosInstance.post(`/api/inventory/batches/${batchId}/write-off`);
+    return response.data;
+  },
+
   // Purchase new stock from supplier
   purchaseStock: async (productId, purchaseData) => {
-    // Backend StockPurchaseRequest expects: { quantity, reason }
+    // Backend StockPurchaseRequest expects: { quantity, reason, supplierId, unitCost, expiresOn }; all but quantity optional
     const response = await axiosInstance.post(`/api/inventory/${productId}/purchase`, purchaseData);
     return response.data;
   },

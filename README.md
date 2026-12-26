@@ -20,7 +20,7 @@ units, and every stock change is recorded.
 ![MySQL](https://img.shields.io/badge/MySQL-8-4479A1?style=for-the-badge&logo=mysql&logoColor=white)
 ![Redis](https://img.shields.io/badge/Redis-7-DC382D?style=for-the-badge&logo=redis&logoColor=white)
 ![Razorpay](https://img.shields.io/badge/Payments-Razorpay-0C2451?style=for-the-badge&logo=razorpay&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-195_passing-2EA44F?style=for-the-badge)
+![Tests](https://img.shields.io/badge/tests-204_passing-2EA44F?style=for-the-badge)
 
 [Features](#-features) ·
 [Engineering highlights](#-engineering-highlights) ·
@@ -56,6 +56,7 @@ units, and every stock change is recorded.
 - Operations dashboard: order and stock health at a glance
 - Move orders through **Placed → Confirmed → Preparing → Ready → Delivered**
 - Stock in, adjust, record damage, return to supplier
+- Stock kept in batches with expiry date, supplier and cost; see what expires soon and write it off
 - Low-stock and out-of-stock alerts against a minimum level per product
 - Full stock history showing who made each change, searchable and filterable by type
 - Supplier directory with activate / deactivate
@@ -369,7 +370,7 @@ All list endpoints are paged: `?page=0&size=20&sort=field,asc` (at most 100 per 
 | **Payments** | `GET /api/payments/order/{orderId}` · `POST /api/payments/{id}/verify` · `/fail` | Customer, admin |
 | | `POST /api/webhooks/razorpay` | Razorpay (signed) |
 | **Inventory** | `GET /api/inventory?q=&categoryId=&stock=OUT\|LOW\|OK` · `/summary` · `/low-stock` · `/out-of-stock` | Admin, inventory manager |
-| | `GET /api/inventory/batches?productId=&expiringWithin=` · `POST /api/inventory/batches/{batchId}/write-off` | Admin, inventory manager |
+| | `GET /api/inventory/batches?q=&productId=&expiringWithin=` · `POST /api/inventory/batches/{batchId}/write-off` | Admin, inventory manager |
 | | `POST /api/inventory/{productId}/purchase` · `/adjust` · `/damage` · `/return` · `PATCH …/minimum-stock` | Admin, inventory manager |
 | **Stock history** | `GET /api/stock-transactions?q=&type=&productId=&categoryId=&orderId=&from=&to=` | Admin, inventory manager |
 | **Suppliers** | `GET`/`POST`/`PUT`/`PATCH /api/suppliers…` (`?q=&active=`) | Admin, inventory manager |
@@ -388,7 +389,7 @@ cd bakery-inventory-backend
 ./mvnw clean test
 ```
 
-128 tests cover:
+129 tests cover:
 - checkout and stock holds, including a concurrent-buyers test
 - stock batches: earliest expiry first, expired stock not sold, write-offs
 - payments and refunds
@@ -409,8 +410,8 @@ cd bakery-inventory-frontend
 npm test
 ```
 
-67 tests cover the cart, session renewal, checkout and payment retries, delayed search, stock history,
-and which pages each role can open. They need Node.js 22.12+ but no backend. Other checks:
+75 tests cover the cart, session renewal, checkout and payment retries, delayed search, stock batches
+and history, and which pages each role can open. They need Node.js 22.12+ but no backend. Other checks:
 `npm run lint` and `npm run build`.
 
 ---

@@ -39,6 +39,7 @@ const lazyPage = (load, name) => lazy(() => load().then((module) => ({ default: 
 // Inventory Manager Pages
 const InventoryManagerDashboard = lazyPage(() => import('./pages/inventory/InventoryManagerDashboard'), 'InventoryManagerDashboard');
 const InventoryDashboard = lazyPage(() => import('./pages/inventory/InventoryDashboard'), 'InventoryDashboard');
+const StockBatchesPage = lazyPage(() => import('./pages/inventory/StockBatchesPage'), 'StockBatchesPage');
 const StockHistoryPage = lazyPage(() => import('./pages/inventory/StockHistoryPage'), 'StockHistoryPage');
 const SupplierManagementPage = lazyPage(() => import('./pages/inventory/SupplierManagementPage'), 'SupplierManagementPage');
 
@@ -70,7 +71,7 @@ function ScrollToTop() {
  *
  * Separated into 3 clear role-based experience tiers:
  * 1. Customer Storefront (/, /products, /cart, /checkout, /customer/orders, /account)
- * 2. Inventory Manager Back-Office (/inventory, /inventory/dashboard, /inventory/history, /inventory/suppliers)
+ * 2. Inventory Manager Back-Office (/inventory, /inventory/dashboard, /inventory/batches, /inventory/history, /inventory/suppliers)
  * 3. Admin Back-Office (/admin, /admin/categories, /admin/users)
  */
 function App() {
@@ -258,6 +259,20 @@ function App() {
                   <Route
                     path="/inventory/items"
                     element={<Navigate to="/inventory/manage" replace />}
+                  />
+
+                  <Route
+                    path="/inventory/batches"
+                    element={
+                      <ProtectedRoute
+                        allowedRoles={[
+                          'INVENTORY_MANAGER',
+                          'ADMIN',
+                        ]}
+                      >
+                        <StockBatchesPage />
+                      </ProtectedRoute>
+                    }
                   />
 
                   <Route
