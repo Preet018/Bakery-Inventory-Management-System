@@ -10,14 +10,13 @@ import { Cake, Sparkles, ArrowRight, ShieldCheck, Truck, RefreshCw, Search, X } 
  * HomePage
  * Landing page with hero banner, category filters, product name search, and featured bakery products.
  *
- * CHANGE:
  * - "Browse Bakery Items" smoothly scrolls to the #bakery-selection section on the same page.
  * - Shows only active products from backend.
  * - Directs authenticated customers to /account (My Account).
  */
 export const HomePage = () => {
   const { isAuthenticated } = useAuth();
-  // CHANGE: Active products are paged and filtered (category, name search) by the backend
+  // Active products are paged and filtered (category, name search) by the backend
   const {
     products,
     categories,
@@ -31,7 +30,7 @@ export const HomePage = () => {
     loading,
     fetching,
     catalogEmpty,
-  } = useProductCatalog({ searchParam: 'name', pageSize: 12 });
+  } = useProductCatalog({ pageSize: 12 });
 
   // Helper to smoothly scroll to #bakery-selection with exact frame alignment
   const scrollToBakerySelection = () => {
@@ -59,7 +58,7 @@ export const HomePage = () => {
     }
   }, [products]);
 
-  // CHANGE: Smooth scroll to bakery selection section on the same page
+  // Smooth scroll to bakery selection section on the same page
   const handleScrollToSelection = (e) => {
     e.preventDefault();
     scrollToBakerySelection();
@@ -85,7 +84,7 @@ export const HomePage = () => {
             Experience hand-crafted pastries, sourdough breads, and gourmet cakes made from organic ingredients, with integrated inventory and order tracking.
           </p>
           <div className="hero-buttons">
-            {/* CHANGE: Smooth scroll link to #bakery-selection instead of navigating away */}
+            {/* Scrolls to the products on this page */}
             <a
               href="#bakery-selection"
               onClick={handleScrollToSelection}
@@ -126,7 +125,6 @@ export const HomePage = () => {
         <div className="feature-item">
           <Truck size={24} className="feature-icon" />
           <div>
-            {/* CHANGE: System uses online payment (UPI, Credit/Debit card); removed COD reference */}
             <h4>Fast & Reliable Delivery</h4>
             <p>Quick doorstep delivery with secure digital payments</p>
           </div>
@@ -141,7 +139,6 @@ export const HomePage = () => {
       </section>
 
       {/* Categories & Products Section */}
-      {/* CHANGE: Added id="bakery-selection" for in-page smooth scrolling */}
       <section id="bakery-selection" className="catalog-section">
         <div className="section-header">
           <h2>Our Bakery Selection</h2>
@@ -203,7 +200,6 @@ export const HomePage = () => {
             <p>Loading fresh bakery items...</p>
           </div>
         ) : catalogEmpty ? (
-          // CHANGE: Standardized empty dataset state when no products exist
           <div className="empty-state card text-center py-8" style={{ maxWidth: '500px', margin: '2rem auto' }}>
             <div className="empty-icon-circle mb-3" style={{ margin: '0 auto' }}>
               <Cake size={36} className="text-muted" />
@@ -214,7 +210,6 @@ export const HomePage = () => {
             </p>
           </div>
         ) : products.length === 0 ? (
-          // CHANGE: Standardized filtered empty state with reset controls
           <div className="empty-state card text-center py-8" style={{ maxWidth: '500px', margin: '2rem auto' }}>
             <div className="empty-icon-circle mb-3" style={{ margin: '0 auto' }}>
               <Cake size={36} className="text-muted" />

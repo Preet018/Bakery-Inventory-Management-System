@@ -42,7 +42,7 @@ export const AccountPage = () => {
   const { user, isCustomer, isInventoryManager, isAdmin, logout } = useAuth();
   const navigate = useNavigate();
 
-  // CHANGE: Password reset modal state (available to all roles)
+  // Password reset modal state (available to all roles)
   const [showResetPasswordModal, setShowResetPasswordModal] = useState(false);
 
   // Saved Addresses state (Customer-only)
@@ -186,7 +186,7 @@ export const AccountPage = () => {
     setOtpSentMessage(null);
   };
 
-  // CHANGE: Compute role-appropriate pill class
+  // Compute role-appropriate pill class
   const rolePillClass = isAdmin
     ? 'role-admin'
     : isInventoryManager
@@ -222,7 +222,6 @@ export const AccountPage = () => {
 
             <div className="account-detail-item">
               <span className="detail-label">Account Role</span>
-              {/* CHANGE: Dynamic role pill styling based on authenticated role */}
               <span className={`role-pill ${rolePillClass}`}>
                 {user?.role ? user.role.replace(/_/g, ' ') : 'UNKNOWN'}
               </span>
@@ -237,7 +236,7 @@ export const AccountPage = () => {
           </div>
         </div>
 
-        {/* CHANGE: Role-appropriate Quick Actions Card */}
+        {/* Role-appropriate Quick Actions Card */}
         <div className="card account-card">
           <div className="account-card-header">
             <div className="account-avatar-wrapper icon-amber">
@@ -262,7 +261,7 @@ export const AccountPage = () => {
           </div>
 
           <div className="account-quick-links">
-            {/* CHANGE: Customer-only quick actions */}
+            {/* Customer-only quick actions */}
             {isCustomer && (
               <>
                 <Link to="/customer/orders" className="quick-action-link">
@@ -352,7 +351,7 @@ export const AccountPage = () => {
         </div>
       </div>
 
-      {/* CHANGE: Password Management Card — available to ALL authenticated roles.
+      {/* Password Management Card — available to ALL authenticated roles.
           Since the backend only supports OTP-based password reset (not authenticated
           change-password), this uses the same ResetPasswordModal with a pre-filled
           username for convenience. The flow still requires OTP verification. */}
@@ -385,7 +384,7 @@ export const AccountPage = () => {
         </div>
       </div>
 
-      {/* CHANGE: Saved Delivery Addresses Section (Customer-only, Issue #08) */}
+      {/* Saved Delivery Addresses Section (Customer-only) */}
       {isCustomer && (
         <div className="card account-card saved-addresses-section">
           <div className="account-card-header address-section-header">
@@ -426,13 +425,11 @@ export const AccountPage = () => {
           )}
 
           {loadingAddresses ? (
-            // CHANGE: Standardized semantic loading state
             <div className="loading-state addresses-loading-state">
               <RefreshCw size={24} className="spinner text-primary" />
               <span>Loading saved addresses...</span>
             </div>
           ) : addresses.length === 0 ? (
-            // CHANGE: Standardized semantic empty state
             <div className="empty-state empty-addresses-state">
               <div className="empty-address-icon-circle">
                 <MapPin size={32} />
@@ -568,14 +565,14 @@ export const AccountPage = () => {
         </div>
       )}
 
-      {/* CHANGE: Password Reset Modal — available to all roles from /account */}
+      {/* Password Reset Modal — available to all roles from /account */}
       <ResetPasswordModal
         isOpen={showResetPasswordModal}
         onClose={() => setShowResetPasswordModal(false)}
         prefillIdentifier={user?.username || ''}
       />
 
-      {/* CHANGE: Saved Address Create / Edit Modal (Issue #08) */}
+      {/* Saved Address Create / Edit Modal */}
       <AddressModal
         isOpen={showAddressModal}
         onClose={() => {

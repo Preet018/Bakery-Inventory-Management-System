@@ -1,6 +1,5 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 
-// CHANGE: Centralized role normalization and JWT parser helpers
 import { normalizeRole, parseJwt } from '../utils/authUtils';
 import { renewSession } from '../api/axiosInstance';
 import { authService } from '../services/authService';
@@ -8,7 +7,7 @@ import { authService } from '../services/authService';
 const AuthContext = createContext(null);
 
 export const AuthProvider = ({ children }) => {
-  // CHANGE: Synchronously restore and validate authentication state on initial load/refresh
+  // Synchronously restore and validate authentication state on initial load/refresh
   const [authState, setAuthState] = useState(() => {
     const savedToken = localStorage.getItem('bakery_token');
     const savedUser = localStorage.getItem('bakery_user');
@@ -55,7 +54,7 @@ export const AuthProvider = ({ children }) => {
     };
   });
 
-  // CHANGE: Centralized login establishing authoritative authentication state from backend response
+  // Centralized login establishing authoritative authentication state from backend response
   const loginUser = (loginResponse) => {
     const { accessToken, username, role } = loginResponse;
     const decoded = parseJwt(accessToken);
@@ -86,7 +85,7 @@ export const AuthProvider = ({ children }) => {
     });
   };
 
-  // CHANGE: Centralized logout clearing all authentication tokens and state.
+  // Centralized logout clearing all authentication tokens and state.
   // The server is told too, so it revokes the refresh token and this access token.
   const logoutUser = () => {
     if (localStorage.getItem('bakery_token')) {
@@ -95,7 +94,7 @@ export const AuthProvider = ({ children }) => {
     clearSession();
   };
 
-  // CHANGE: Handle session expiration and renewal dispatched globally by the Axios interceptor
+  // Handle session expiration and renewal dispatched globally by the Axios interceptor
   useEffect(() => {
     const handleSessionExpired = () => {
       clearSession();

@@ -2,14 +2,14 @@ import axiosInstance from '../api/axiosInstance';
 import { listParams } from '../utils/paging';
 
 /**
- * NEW FILE: OrderService
+ * OrderService
  * Encapsulates order placement, status tracking, cancellations, and order management.
  */
 
 export const orderService = {
   // Create order (CUSTOMER)
   createOrder: async (orderData) => {
-    // CHANGE: Backend CustomerOrderCreateRequest expects { contact, savedAddressId, paymentMethod, items: [{ productId, quantity }] }
+    // Backend CustomerOrderCreateRequest expects { contact, savedAddressId, paymentMethod, items: [{ productId, quantity }] }
     const response = await axiosInstance.post('/api/orders', orderData);
     return response.data; // CustomerOrderResponse
   },
@@ -46,7 +46,7 @@ export const orderService = {
 
   // Update order status (ADMIN)
   updateOrderStatus: async (id, status) => {
-    // CHANGE: Backend OrderStatus enum: PLACED | CONFIRMED | PROCESSING | READY | DELIVERED | CANCELLED
+    // Backend OrderStatus enum: PLACED | CONFIRMED | PROCESSING | READY | DELIVERED | CANCELLED
     const response = await axiosInstance.patch(`/api/orders/${id}/status`, { status });
     return response.data;
   },

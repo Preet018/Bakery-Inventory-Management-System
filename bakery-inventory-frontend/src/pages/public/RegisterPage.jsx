@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { authService } from '../../services/authService';
-import { getErrorMessage, getFieldErrors } from '../../utils/apiError';
+import { getErrorMessage } from '../../utils/apiError';
 import {
   User,
   Mail,

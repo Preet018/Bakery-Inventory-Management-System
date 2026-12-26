@@ -1,4 +1,4 @@
-// CHANGE: This helper keeps role handling consistent throughout
+// This helper keeps role handling consistent throughout
 // the frontend application.
 
 /**
@@ -42,7 +42,7 @@ export const getRoleHome = (role) => {
 };
 
 /**
- * CHANGE: Check whether a user's role is allowed to access
+ * Check whether a user's role is allowed to access
  * a particular protected route.
  *
  * Example:
@@ -63,7 +63,7 @@ export const hasAllowedRole = (userRole, allowedRoles = []) => {
 };
 
 /**
- * CHANGE: Parse JWT payload to extract claims such as userId without external libraries.
+ * Parse JWT payload to extract claims such as userId without external libraries.
  * Properly adds Base64URL padding so atob() never fails on unpadded strings.
  */
 export const parseJwt = (token) => {

@@ -16,7 +16,6 @@ import { getErrorMessage } from '../../utils/apiError';
  * This is an OTP-based password reset using the public /api/auth/password-reset/otp
  * and /api/auth/change-password backend endpoints and does not require a current session.
  */
-// CHANGE: Removed unused defaultRole prop (Issue #05)
 export const ResetPasswordModal = ({ isOpen, onClose, prefillIdentifier = '' }) => {
   const [loginMethod, setLoginMethod] = useState('username');
   const [identifier, setIdentifier] = useState(prefillIdentifier);
@@ -32,12 +31,12 @@ export const ResetPasswordModal = ({ isOpen, onClose, prefillIdentifier = '' }) 
   const [error, setError] = useState(null);
   const [successMsg, setSuccessMsg] = useState(null);
 
-  // CHANGE: OTP resend countdown state & timer refs (Issue #05)
+  // OTP resend countdown state & timer refs
   const [resendCountdown, setResendCountdown] = useState(0);
   const closeTimerRef = useRef(null);
   const countdownIntervalRef = useRef(null);
 
-  // CHANGE: Helper to manage the 60s resend cooldown countdown
+  // Helper to manage the 60s resend cooldown countdown
   const startResendCountdown = (seconds = 60) => {
     if (countdownIntervalRef.current) {
       clearInterval(countdownIntervalRef.current);
@@ -55,7 +54,7 @@ export const ResetPasswordModal = ({ isOpen, onClose, prefillIdentifier = '' }) 
     }, 1000);
   };
 
-  // CHANGE: Reset ALL state and clear all timers when modal opens/closes
+  // Reset ALL state and clear all timers when modal opens/closes
   useEffect(() => {
     if (isOpen) {
       if (closeTimerRef.current) {
@@ -135,7 +134,7 @@ export const ResetPasswordModal = ({ isOpen, onClose, prefillIdentifier = '' }) 
       const msg = await authService.requestPasswordResetOtp(identifier.trim());
       setSuccessMsg(typeof msg === 'string' ? msg : 'If an account exists for the provided information, a password reset OTP has been sent to the registered email.');
       setStep(2);
-      // CHANGE: Start 60s cooldown countdown on successful OTP request / resend
+      // Start 60s cooldown countdown on successful OTP request / resend
       startResendCountdown(60);
     } catch (err) {
       console.error('OTP Request error:', err);
@@ -162,7 +161,7 @@ export const ResetPasswordModal = ({ isOpen, onClose, prefillIdentifier = '' }) 
       return;
     }
 
-    // CHANGE: Enforce strict 8–100 character password length matching backend (Issue #05)
+    // Enforce strict 8–100 character password length matching backend
     if (newPassword.length < 8 || newPassword.length > 100) {
       setError('New password must be between 8 and 100 characters.');
       return;
@@ -367,7 +366,6 @@ export const ResetPasswordModal = ({ isOpen, onClose, prefillIdentifier = '' }) 
                   onChange={(e) => setNewPassword(e.target.value)}
                 />
               </div>
-              {/* CHANGE: Updated hint text to reflect exact 8-100 character requirement */}
               <span className="field-hint">Must be between 8 and 100 characters.</span>
             </div>
 
@@ -387,7 +385,7 @@ export const ResetPasswordModal = ({ isOpen, onClose, prefillIdentifier = '' }) 
             </div>
 
             <div className="modal-actions-between">
-              {/* CHANGE: OTP Resend button with active 60s countdown and disabled state during cooldown */}
+              {/* OTP Resend button with active 60s countdown and disabled state during cooldown */}
               <button
                 type="button"
                 onClick={handleRequestOtp}

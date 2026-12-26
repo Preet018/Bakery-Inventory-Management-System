@@ -53,7 +53,7 @@ export const ProductDetailPage = () => {
   const defaultPlaceholder =
     'https://images.unsplash.com/photo-1509440159596-0249088772ff?auto=format&fit=crop&q=80&w=800';
 
-  // CHANGE: Calculate existing cart quantity and effective max additional quantity (Issue #07)
+  // Calculate existing cart quantity and effective max additional quantity
   const existingCartItem = (cartItems || []).find((item) => String(item.id) === String(id));
   const existingCartQty = existingCartItem ? existingCartItem.quantity : 0;
   const availableStock =
@@ -64,7 +64,7 @@ export const ProductDetailPage = () => {
   const maxAdditionalQuantity = Math.max(0, availableStock - existingCartQty);
   const isMaxInCart = !isOutOfStock && maxAdditionalQuantity === 0;
 
-  // CHANGE: Fetch real product details from backend and resolve category name
+  // Fetch real product details from backend and resolve category name
   const fetchProduct = useCallback(async () => {
     try {
       setLoading(true);
@@ -242,7 +242,7 @@ export const ProductDetailPage = () => {
 
         {/* Right Column: Product Info & Purchase Controls */}
         <div className="detail-info-column">
-          {/* CHANGE: Dynamic Available / Out of Stock Badge (Issue #07) */}
+          {/* Dynamic Available / Out of Stock Badge */}
           {isOutOfStock ? (
             <span className="badge-out-of-stock">
               <AlertCircle size={12} /> Out of Stock

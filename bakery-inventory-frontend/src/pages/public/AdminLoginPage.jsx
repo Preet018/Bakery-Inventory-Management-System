@@ -2,7 +2,7 @@ import React from 'react';
 import { RoleLoginForm } from '../../components/auth/RoleLoginForm';
 
 /**
- * NEW FILE: AdminLoginPage Component
+ * AdminLoginPage Component
  * Dedicated login portal for Bakery System Administrators.
  */
 export const AdminLoginPage = () => {
@@ -11,7 +11,6 @@ export const AdminLoginPage = () => {
       roleKey="admin"
       roleBadge="ADMINISTRATOR"
       title="Administrator Portal Sign In"
-      subtitle="Access administrative controls, category management, and staff user provisioning"
     />
   );
 };

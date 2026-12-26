@@ -10,7 +10,7 @@ import lombok.*;
 @AllArgsConstructor
 public class MinimumStockUpdateRequest {
 
-    // CHANGE: Minimum stock is allowed to be zero.
+    // Minimum stock is allowed to be zero.
     @NotNull(message = "Minimum stock is required")
     @PositiveOrZero(message = "Minimum stock cannot be negative")
     private Integer minimumStock;

@@ -18,7 +18,6 @@ import {
   CheckCircle2,
   XCircle,
   Search,
-  Filter,
   AlertCircle,
   Building,
   Factory,
@@ -26,6 +25,7 @@ import {
   Store,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { useDelayedSearch } from '../../hooks/useDelayedSearch';
 
 /**
  * Helper to parse existing supplier address string into structured fields
@@ -50,7 +50,7 @@ const parseExistingAddress = (rawAddress) => {
         latitude: typeof parsed.latitude === 'number' ? parsed.latitude : 19.0760,
         longitude: typeof parsed.longitude === 'number' ? parsed.longitude : 72.8777,
       };
-    } catch (e) {
+    } catch {
       // fallback to plain text parsing
     }
   }
@@ -121,11 +121,9 @@ export const SupplierManagementPage = () => {
   const [suppliers, setSuppliers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [searchTerm, setSearchTerm] = useState('');
-  const [appliedSearch, setAppliedSearch] = useState('');
   const [statusFilter, setStatusFilterState] = useState('ALL'); // ALL | ACTIVE | INACTIVE
 
-  // CHANGE: Suppliers arrive one page at a time; the backend applies the search and status filter.
+  // Suppliers arrive one page at a time; the backend applies the search and status filter.
   const [page, setPage] = useState(0);
   const [pageInfo, setPageInfo] = useState({ totalPages: 0, totalElements: 0 });
   const [counts, setCounts] = useState({ total: 0, active: 0 });
@@ -138,19 +136,7 @@ export const SupplierManagementPage = () => {
     setPage(0);
   };
 
-  // Apply the typed search after a short pause, starting again from the first page.
-  const appliedSearchRef = useRef('');
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      const text = searchTerm.trim();
-      if (text !== appliedSearchRef.current) {
-        appliedSearchRef.current = text;
-        setAppliedSearch(text);
-        setPage(0);
-      }
-    }, 300);
-    return () => clearTimeout(timer);
-  }, [searchTerm]);
+  const { searchText: searchTerm, setSearchText: setSearchTerm, appliedSearch } = useDelayedSearch(setPage);
 
   // Modal State
   const [modalOpen, setModalOpen] = useState(false);
@@ -234,8 +220,6 @@ export const SupplierManagementPage = () => {
 
   // The current page, already searched and filtered by the backend
   const filteredSuppliers = suppliers;
-
-  const hasActiveFilters = Boolean(searchTerm.trim()) || statusFilter !== 'ALL';
 
   const handleResetFilters = () => {
     setSearchTerm('');
@@ -331,34 +315,20 @@ export const SupplierManagementPage = () => {
     }
 
     if (formData.phone.trim()) {
-      const phoneClean = formData.phone.replace(/[\s\-\(\)\+]/g, '');
+      const phoneClean = formData.phone.replace(/[\s\-()+]/g, '');
       if (phoneClean.length < 7 || phoneClean.length > 15) {
         errors.phone = 'Phone number must be between 7 and 15 digits';
       }
     }
 
     if (formData.postalCode.trim()) {
-      if (!/^[0-9A-Za-z\s\-]{3,10}$/.test(formData.postalCode.trim())) {
+      if (!/^[0-9A-Za-z\s-]{3,10}$/.test(formData.postalCode.trim())) {
         errors.postalCode = 'Please enter a valid postal/PIN code';
       }
     }
 
     setFormErrors(errors);
     return Object.keys(errors).length === 0;
-  };
-
-  // Handle Location Picker Updates
-  const handleLocationSelect = (loc) => {
-    setFormData((prev) => ({
-      ...prev,
-      latitude: loc.latitude,
-      longitude: loc.longitude,
-      addressLine: loc.addressLine || prev.addressLine,
-      city: loc.city || prev.city,
-      state: loc.state || prev.state,
-      postalCode: loc.postalCode || prev.postalCode,
-      landmark: loc.landmark || prev.landmark,
-    }));
   };
 
   // Save Supplier (Create / Update)

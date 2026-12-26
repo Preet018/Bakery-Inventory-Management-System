@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { GoogleMapLocationPicker } from './GoogleMapLocationPicker';
 import { Home, Briefcase, MapPin, X, AlertTriangle, CheckCircle2, ShieldCheck } from 'lucide-react';
-import { getErrorMessage, getFieldErrors } from '../../utils/apiError';
+import { getErrorMessage } from '../../utils/apiError';
 
 /**
  * AddressModal Component

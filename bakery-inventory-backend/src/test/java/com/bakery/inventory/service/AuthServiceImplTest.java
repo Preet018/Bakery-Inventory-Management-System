@@ -154,7 +154,7 @@ class AuthServiceImplTest {
                                 BadCredentialsException.class,
                                 () -> authService.login(request));
 
-                // CHANGE: JWT must not be generated after authentication failure.
+                // JWT must not be generated after authentication failure.
                 verify(jwtService, never())
                                 .generateToken(any());
         }

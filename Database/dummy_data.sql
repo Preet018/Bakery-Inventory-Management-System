@@ -12,7 +12,7 @@ SET time_zone = '+00:00';
 -- =========================================================
 -- CLEAN EXISTING DATA
 -- =========================================================
--- CHANGE: Added cleanup so this seed can be rerun during testing.
+-- Clears every table first, so this file can be run again.
 -- Execute only against your dummy/test database.
 
 SET FOREIGN_KEY_CHECKS = 0;
@@ -110,7 +110,7 @@ VALUES
 -- =========================================================
 -- 3. SAVED ADDRESSES
 -- =========================================================
--- CHANGE: Two addresses for the single customer.
+-- Two addresses for the single customer.
 -- This lets you test default/non-default address behaviour.
 
 INSERT INTO saved_address
@@ -178,7 +178,7 @@ VALUES
 -- =========================================================
 -- 5. SUPPLIERS
 -- =========================================================
--- CHANGE: Includes suppliers with missing optional fields
+-- Includes suppliers with missing optional fields
 -- to test validation/display edge cases.
 
 INSERT INTO supplier
@@ -244,7 +244,7 @@ VALUES
 -- =========================================================
 -- 6. PRODUCTS
 -- =========================================================
--- CHANGE: Exactly 10 products so every provided image can be used.
+-- 10 products, one for each photo in dummy_images/products.
 --
 -- Image mapping:
 --
@@ -365,7 +365,7 @@ VALUES
 -- =========================================================
 -- 7. INVENTORY
 -- =========================================================
--- CHANGE: Deliberately covers:
+-- Deliberately covers:
 --   Product 1  -> healthy stock
 --   Product 2  -> healthy stock
 --   Product 3  -> exactly minimum stock
@@ -400,7 +400,7 @@ VALUES
 -- =========================================================
 -- 8. PRODUCT IMAGES
 -- =========================================================
--- CHANGE: Every image supplied by you is represented exactly once.
+-- Each photo in dummy_images/products is used once.
 
 INSERT INTO product_image
     (
@@ -987,7 +987,7 @@ VALUES
 -- =========================================================
 -- 13. VERIFICATION
 -- =========================================================
--- CHANGE: Quick sanity checks after seeding.
+-- Quick sanity checks after seeding.
 
 SELECT
     id,

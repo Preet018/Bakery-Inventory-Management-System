@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 
-// CHANGE: Navigate is used for redirecting an already authenticated user.
+// Navigate is used for redirecting an already authenticated user.
 // useLocation is used to recover the originally requested protected page.
 import {
   Navigate,
@@ -11,10 +11,8 @@ import {
 
 import { authService } from '../../services/authService';
 import { useAuth } from '../../context/AuthContext';
-// CHANGE: Renamed import from ChangePasswordModal → ResetPasswordModal
 import { ResetPasswordModal } from './ResetPasswordModal';
 
-// CHANGE: Centralized authentication helpers.
 import {
   getRoleHome,
   hasAllowedRole,
@@ -51,7 +49,6 @@ import {
 export const RoleLoginForm = ({
   roleKey = 'customer',
   title = 'Customer Sign In',
-  subtitle = 'Sign in to access your orders and shopping cart',
   roleBadge = 'CUSTOMER',
 }) => {
   const [loginMethod, setLoginMethod] = useState('username');
@@ -73,14 +70,13 @@ export const RoleLoginForm = ({
   const location = useLocation();
 
   // =========================================================
-  // CHANGE: Recover the protected page that originally sent
+  // Recover the protected page that originally sent
   // the user to login.
   // =========================================================
 
   const fromLocation =
     location.state?.from || null;
 
-  // CHANGE:
   // Preserve pathname + query string + hash.
   //
   // Example:
@@ -92,17 +88,17 @@ export const RoleLoginForm = ({
     ? `${fromLocation.pathname}${fromLocation.search || ''}${fromLocation.hash || ''}`
     : null;
 
-  // CHANGE: ProtectedRoute stores which roles are allowed
+  // ProtectedRoute stores which roles are allowed
   // to access the original page.
   const requiredRoles =
     location.state?.requiredRoles || [];
 
-  // CHANGE: Always use the normalized role.
+  // Always use the normalized role.
   const normalizedCurrentRole =
     normalizeRole(user?.role);
 
   // =========================================================
-  // CHANGE: ALREADY AUTHENTICATED USER
+  // ALREADY AUTHENTICATED USER
   // =========================================================
   //
   // This fixes your exact problem:
@@ -171,7 +167,7 @@ export const RoleLoginForm = ({
 
     setError(null);
 
-    // CHANGE: Validate password length before calling backend
+    // Validate password length before calling backend
     if (password.length < 8) {
       setError("Password can't be less than 8 characters.");
       return;
@@ -186,14 +182,14 @@ export const RoleLoginForm = ({
       });
 
       // =====================================================
-      // CHANGE: Normalize the role returned by the backend.
+      // Normalize the role returned by the backend.
       // =====================================================
 
       const authenticatedRole =
         normalizeRole(response.role);
 
       // =====================================================
-      // CHANGE: Determine which role portal the user selected.
+      // Determine which role portal the user selected.
       // =====================================================
 
       const selectedRole =
@@ -204,7 +200,7 @@ export const RoleLoginForm = ({
             : 'CUSTOMER';
 
       // =====================================================
-      // CHANGE: Make sure the account's REAL backend role
+      // Make sure the account's REAL backend role
       // matches the selected login portal.
       //
       // Example:
@@ -224,7 +220,7 @@ export const RoleLoginForm = ({
       }
 
       // =====================================================
-      // CHANGE: Store the normalized role.
+      // Store the normalized role.
       // =====================================================
 
       login({
@@ -552,7 +548,6 @@ export const RoleLoginForm = ({
                     className="btn-link-action"
                   >
                     <KeyRound size={12} />
-                    {/* CHANGE: Accurate label — this is "Forgot Password", not "Change Password" */}
                     Forgot Password?
                   </button>
 
@@ -667,7 +662,6 @@ export const RoleLoginForm = ({
           PASSWORD RESET MODAL
           ===================================================== */}
 
-      {/* CHANGE: Removed unused defaultRole prop (Issue #05) */}
       <ResetPasswordModal
         isOpen={showPasswordModal}
         onClose={() =>

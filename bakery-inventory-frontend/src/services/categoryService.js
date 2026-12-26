@@ -1,7 +1,7 @@
 import axiosInstance from '../api/axiosInstance';
 
 /**
- * NEW FILE: CategoryService
+ * CategoryService
  * Manages category browsing and Admin CRUD operations.
  */
 

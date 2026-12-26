@@ -125,10 +125,6 @@ export const StockOperationsModal = ({
     targetTotal !== null && !isNaN(targetTotal)
       ? targetTotal - currentTotalStock
       : null;
-  const resultingAvailable =
-    targetTotal !== null && !isNaN(targetTotal)
-      ? Math.max(targetTotal - reservedStock, 0)
-      : null;
 
   const handleSubmit = async (e) => {
     e.preventDefault();

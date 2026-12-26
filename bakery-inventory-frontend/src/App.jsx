@@ -93,7 +93,7 @@ function App() {
                   element={<HomePage />}
                 />
 
-                {/* CHANGE: Redirect obsolete /products catalog route to Home page bakery selection */}
+                {/* Redirect obsolete /products catalog route to Home page bakery selection */}
                 <Route
                   path="/products"
                   element={<Navigate to="/#bakery-selection" replace />}
@@ -147,7 +147,7 @@ function App() {
                     3. CUSTOMER PROTECTED STOREFRONT ROUTES (CUSTOMER)
                     ===================================================== */}
 
-                {/* CHANGE: Protect customer account and checkout exclusively for CUSTOMER role */}
+                {/* Protect customer account and checkout exclusively for CUSTOMER role */}
                 <Route
                   path="/account"
                   element={
@@ -280,7 +280,6 @@ function App() {
                     5. ADMIN BACK-OFFICE ROUTES (ADMIN ONLY)
                     ===================================================== */}
 
-                {/* CHANGE: Dedicated Admin Dashboard route */}
                 <Route
                   path="/admin"
                   element={
@@ -345,7 +344,7 @@ function App() {
                     6. FALLBACK CATCH-ALL ROUTE
                     ===================================================== */}
 
-                {/* CHANGE: Fallback route redirects unknown URLs safely */}
+                {/* Fallback route redirects unknown URLs safely */}
                 <Route
                   path="*"
                   element={<Navigate to="/" replace />}

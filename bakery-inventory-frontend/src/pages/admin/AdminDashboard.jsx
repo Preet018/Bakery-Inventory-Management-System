@@ -4,7 +4,6 @@ import { dashboardService, toManagerStats, toOrderStats, toInventoryStats } from
 import { categoryService } from '../../services/categoryService';
 import { BackOfficeHeaderBadge } from '../../components/common/BackOfficeHeaderBadge';
 import {
-  Shield,
   Users,
   UserCheck,
   UserX,
@@ -18,7 +17,6 @@ import {
   AlertCircle,
   AlertTriangle,
   XCircle,
-  Truck,
   ArrowRight,
 } from 'lucide-react';
 
@@ -56,7 +54,7 @@ export const AdminDashboard = () => {
       }
       setError(null);
 
-      // CHANGE: Counts come from one backend stats call instead of downloading every order and inventory row
+      // Counts come from one backend stats call instead of downloading every order and inventory row
       const [statsRes, categoriesRes] = await Promise.allSettled([
         dashboardService.getStats(),
         categoryService.getAllCategories(),
@@ -129,7 +127,6 @@ export const AdminDashboard = () => {
       )}
 
       {loading && !refreshing ? (
-        // CHANGE: Standardized semantic loading state while preserving KPI layout on success
         <div className="loading-state admin-table-container admin-empty-container card my-6">
           <RefreshCw className="spinner" size={32} />
           <p className="mt-3 text-muted">Loading executive overview metrics...</p>

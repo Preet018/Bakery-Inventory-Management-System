@@ -4,7 +4,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import lombok.*;
 
-// NEW FILE: DTO for changing/updating account password
+// Sets a new password with an emailed code
 @Getter
 @Setter
 @NoArgsConstructor
@@ -14,7 +14,7 @@ public class PasswordChangeRequest {
     @Size(max = 150, message = "Username or email must not exceed 150 characters")
     private String usernameOrEmail;
 
-    // CHANGE: Use OTP verification code instead of current password
+    // The emailed code stands in for the current password.
     @NotBlank(message = "OTP verification code is required")
     @jakarta.validation.constraints.Pattern(regexp = "\\d{6}", message = "OTP must be a 6-digit number")
     private String otp;

@@ -1,5 +1,4 @@
 import React, { useEffect, useState, useRef } from 'react';
-import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { orderService } from '../../services/orderService';
 import Pagination from '../../components/common/Pagination';
@@ -16,26 +15,21 @@ import {
   XCircle,
   Clock,
   Package,
-  Calendar,
   Phone,
   MapPin,
   CreditCard,
-  Banknote,
   AlertCircle,
   ArrowRight,
   User,
   ShieldCheck,
-  ChevronRight,
-  Sliders,
-  DollarSign,
-  Truck,
 } from 'lucide-react';
+import { useDelayedSearch } from '../../hooks/useDelayedSearch';
 
 /**
  * Metadata definitions for Order Statuses & Transitions
  */
 export const ORDER_STATUS_META = {
-  // CHANGE: Added PENDING_PAYMENT status metadata supporting eligible cancellation
+  // Unpaid orders can still be cancelled
   PENDING_PAYMENT: {
     label: 'Pending Payment',
     badgeClass: 'badge-order-placed',
@@ -68,7 +62,7 @@ export const ORDER_STATUS_META = {
       btnClass: 'btn-warning',
       description: 'Move order into baking / preparation',
     },
-    // CHANGE: Allow cancellation for CONFIRMED orders before baking/processing begins
+    // Allow cancellation for CONFIRMED orders before baking/processing begins
     allowCancel: true,
   },
   PROCESSING: {
@@ -139,20 +133,18 @@ const STATUS_TAB_GROUPS = {
 };
 
 export const AdminOrderManagementPage = () => {
-  const { user, isAdmin, isInventoryManager } = useAuth();
+  const { isAdmin, isInventoryManager } = useAuth();
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [lastUpdated, setLastUpdated] = useState(null);
 
-  // CHANGE: Orders arrive one page at a time; the backend applies the search and status tab.
+  // Orders arrive one page at a time; the backend applies the search and status tab.
   const [page, setPage] = useState(0);
   const [pageInfo, setPageInfo] = useState({ totalPages: 0, totalElements: 0 });
   const [statusCounts, setStatusCounts] = useState({});
 
   // Search & Filter State
-  const [searchQuery, setSearchQuery] = useState('');
-  const [appliedSearch, setAppliedSearch] = useState('');
   const [statusFilter, setStatusFilterState] = useState('ALL');
 
   // Modal State
@@ -171,19 +163,7 @@ export const AdminOrderManagementPage = () => {
     setPage(0);
   };
 
-  // Apply the typed search after a short pause, starting again from the first page.
-  const appliedSearchRef = useRef('');
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      const text = searchQuery.trim();
-      if (text !== appliedSearchRef.current) {
-        appliedSearchRef.current = text;
-        setAppliedSearch(text);
-        setPage(0);
-      }
-    }, 300);
-    return () => clearTimeout(timer);
-  }, [searchQuery]);
+  const { searchText: searchQuery, setSearchText: setSearchQuery, appliedSearch } = useDelayedSearch(setPage);
 
   // Fetch the current page of orders (newest first) and the per-status counts for the KPI cards
   const fetchOrdersAndCatalog = async (isManualRefresh = false) => {
@@ -241,7 +221,7 @@ export const AdminOrderManagementPage = () => {
   // Summary Metrics (all orders, from the backend's per-status counts)
   const countOf = (...statuses) => statuses.reduce((sum, s) => sum + (Number(statusCounts[s]) || 0), 0);
   const totalOrders = Object.values(statusCounts).reduce((sum, n) => sum + (Number(n) || 0), 0);
-  // CHANGE: Include both PLACED and PENDING_PAYMENT under New/Placed orders metric
+  // Include both PLACED and PENDING_PAYMENT under New/Placed orders metric
   const placedOrders = countOf('PLACED', 'PENDING_PAYMENT');
   const inProgressOrders = countOf('CONFIRMED', 'PROCESSING', 'READY');
   const deliveredOrders = countOf('DELIVERED');
@@ -284,7 +264,7 @@ export const AdminOrderManagementPage = () => {
   const handleTriggerCancel = (order) => {
     if (!isAdmin && !isInventoryManager) return;
     const currentStatus = order?.orderStatus || order?.status;
-    // CHANGE: Allow cancellation for PLACED, PENDING_PAYMENT, and CONFIRMED orders
+    // Allow cancellation for PLACED, PENDING_PAYMENT, and CONFIRMED orders
     if (currentStatus !== 'PLACED' && currentStatus !== 'PENDING_PAYMENT' && currentStatus !== 'CONFIRMED') return;
 
     setConfirmDialog({
@@ -624,7 +604,7 @@ const formatPaymentMethodFull = (rawMethod) => {
 
           <table className="inventory-table admin-orders-table">
             <thead>
-              {/* // CHANGE: Balanced column widths utilizing middle space for actions and eliminating right boundary overflow */}
+              {/* Balanced column widths utilizing middle space for actions and eliminating right boundary overflow */}
               <tr>
                 <th style={{ width: '8%' }}>Order ID</th>
                 <th style={{ width: '12%' }}>Date & Time</th>
@@ -641,8 +621,6 @@ const formatPaymentMethodFull = (rawMethod) => {
             <tbody>
               {filteredOrders.map((order) => {
                 const currentStatus = order.orderStatus || order.status || 'PLACED';
-                const statusMeta = ORDER_STATUS_META[currentStatus] || ORDER_STATUS_META.PLACED;
-                const nextAction = statusMeta.nextAction;
 
                 const itemsCount = (order.items || []).reduce((acc, item) => acc + (item.quantity || 1), 0);
                 const firstItem = order.items?.[0];
@@ -721,7 +699,6 @@ const formatPaymentMethodFull = (rawMethod) => {
 
                     {/* Actions */}
                     <td className="actions-cell">
-                      {/* // CHANGE: Reordered action buttons: Cancel Order first, then View Order */}
                       <div className="action-buttons-group">
                         {/* Direct Cancel button in table Actions column for eligible orders (PENDING_PAYMENT, PLACED, CONFIRMED) */}
                         {['PLACED', 'PENDING_PAYMENT', 'CONFIRMED'].includes(currentStatus) && (
@@ -1047,7 +1024,7 @@ const formatPaymentMethodFull = (rawMethod) => {
                       <span>Fulfillment managed operationally by Inventory & Kitchen staff</span>
                     </div>
 
-                    {/* CHANGE: Admin can cancel eligible PENDING_PAYMENT, PLACED, and CONFIRMED orders */}
+                    {/* Admin can cancel eligible PENDING_PAYMENT, PLACED, and CONFIRMED orders */}
                     {['PLACED', 'PENDING_PAYMENT', 'CONFIRMED'].includes(selectedOrder.orderStatus || selectedOrder.status) && (
                       <button
                         type="button"
@@ -1110,7 +1087,7 @@ const formatPaymentMethodFull = (rawMethod) => {
             </div>
 
             <div className="confirmation-modal-body">
-              {/* CHANGE: Surface actual safe backend error message inside confirmation modal */}
+              {/* Surface actual safe backend error message inside confirmation modal */}
               {actionError && (
                 <div className="error-alert mb-3">
                   <AlertCircle size={18} />

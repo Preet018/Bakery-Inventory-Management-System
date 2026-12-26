@@ -2,7 +2,7 @@ import axiosInstance from '../api/axiosInstance';
 import { listParams } from '../utils/paging';
 
 /**
- * NEW FILE: InventoryService
+ * InventoryService
  * Manages inventory status, stock purchase, adjustments, damages, and supplier returns.
  */
 
@@ -44,35 +44,35 @@ export const inventoryService = {
 
   // Purchase new stock from supplier
   purchaseStock: async (productId, purchaseData) => {
-    // CHANGE: Backend StockPurchaseRequest expects: { quantity, reason }
+    // Backend StockPurchaseRequest expects: { quantity, reason }
     const response = await axiosInstance.post(`/api/inventory/${productId}/purchase`, purchaseData);
     return response.data;
   },
 
   // Return stock to supplier
   returnStock: async (productId, returnData) => {
-    // CHANGE: Backend SupplierReturnRequest expects: { quantity, reason }
+    // Backend SupplierReturnRequest expects: { quantity, reason }
     const response = await axiosInstance.post(`/api/inventory/${productId}/return`, returnData);
     return response.data;
   },
 
   // Adjust stock count manually
   adjustStock: async (productId, adjustData) => {
-    // CHANGE: Backend StockAdjustmentRequest expects: { targetQuantity, reason }
+    // Backend StockAdjustmentRequest expects: { targetQuantity, reason }
     const response = await axiosInstance.post(`/api/inventory/${productId}/adjust`, adjustData);
     return response.data;
   },
 
   // Record damaged / expired stock
   recordDamage: async (productId, damageData) => {
-    // CHANGE: Backend StockDamageRequest expects: { quantity, reason }
+    // Backend StockDamageRequest expects: { quantity, reason }
     const response = await axiosInstance.post(`/api/inventory/${productId}/damage`, damageData);
     return response.data;
   },
 
   // Update minimum stock alert threshold
   updateMinimumStock: async (productId, minimumStock) => {
-    // CHANGE: Backend MinimumStockUpdateRequest expects field { minimumStock }
+    // Backend MinimumStockUpdateRequest expects field { minimumStock }
     const response = await axiosInstance.patch(`/api/inventory/${productId}/minimum-stock`, { minimumStock });
     return response.data;
   }

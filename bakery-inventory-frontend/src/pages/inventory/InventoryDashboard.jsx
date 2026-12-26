@@ -18,13 +18,13 @@ import {
   ArrowDownRight,
   ShieldAlert,
   Search,
-  Filter,
   X,
 } from 'lucide-react';
+import { useDelayedSearch } from '../../hooks/useDelayedSearch';
 
 /**
  * InventoryDashboard Component (Back-Office)
- * Issue #11: Comprehensive Back-Office Inventory Manager Dashboard.
+ * Comprehensive Back-Office Inventory Manager Dashboard.
  *
  * Provides:
  * - Clear distinction between Total Stock (quantity) and Available Stock (quantity - reserved_quantity).
@@ -44,7 +44,7 @@ export const InventoryDashboard = () => {
   const [refreshing, setRefreshing] = useState(false);
   const [lastUpdated, setLastUpdated] = useState(null);
 
-  // CHANGE: Rows arrive one page at a time; the backend applies the search and stock status filter.
+  // Rows arrive one page at a time; the backend applies the search and stock status filter.
   const [page, setPage] = useState(0);
   const [pageInfo, setPageInfo] = useState({ totalPages: 0, totalElements: 0 });
   // Counts and unit totals over the whole inventory, for the KPI cards
@@ -54,9 +54,6 @@ export const InventoryDashboard = () => {
 
   // Filters
   const [filterMode, setFilterModeState] = useState('ALL'); // ALL | LOW | OUT | OPTIMAL
-  const [searchQuery, setSearchQuery] = useState('');
-  const [appliedSearch, setAppliedSearch] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState('ALL');
 
   // Modal State
   const [activeModalProduct, setActiveModalProduct] = useState(null);
@@ -71,19 +68,7 @@ export const InventoryDashboard = () => {
     setPage(0);
   };
 
-  // Apply the typed search after a short pause, starting again from the first page.
-  const appliedSearchRef = useRef('');
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      const text = searchQuery.trim();
-      if (text !== appliedSearchRef.current) {
-        appliedSearchRef.current = text;
-        setAppliedSearch(text);
-        setPage(0);
-      }
-    }, 300);
-    return () => clearTimeout(timer);
-  }, [searchQuery]);
+  const { searchText: searchQuery, setSearchText: setSearchQuery, appliedSearch } = useDelayedSearch(setPage);
 
   // Fetch the current page of inventory rows and the whole-inventory summary. Each row carries its
   // product name and category, so the product and category catalogs are not needed.
@@ -168,17 +153,13 @@ export const InventoryDashboard = () => {
   // The current page, already searched and filtered by the backend
   const filteredInventory = enrichedInventory;
 
-  const hasActiveFilters = filterMode !== 'ALL' || selectedCategory !== 'ALL' || searchQuery.trim() !== '';
-
   const handleResetFilters = () => {
     setFilterMode('ALL');
-    setSelectedCategory('ALL');
     setSearchQuery('');
   };
 
   // KPI card click handler: clears category filter and toggles status filter back to ALL (Total) if already selected
   const handleKpiCardClick = (targetMode) => {
-    setSelectedCategory('ALL');
     if (targetMode === 'ALL') {
       setFilterMode('ALL');
     } else {
@@ -435,14 +416,12 @@ export const InventoryDashboard = () => {
           <p>Loading current inventory data...</p>
         </div>
       ) : totalProductsCount === 0 ? (
-        // CHANGE: Standardized empty dataset state when inventory is empty
         <div className="empty-state card">
           <Package size={48} className="text-muted" />
           <h3>No Inventory Items Found</h3>
           <p>There are currently no products registered in the inventory database.</p>
         </div>
       ) : filteredInventory.length === 0 ? (
-        // CHANGE: Standardized filtered empty state with clear filters CTA
         <div className="empty-state card">
           <Package size={48} className="text-muted" />
           <h3>No Matching Inventory Items Found</h3>

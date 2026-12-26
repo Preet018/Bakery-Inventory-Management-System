@@ -28,10 +28,11 @@ import {
   ChevronLeft,
   ChevronRight,
 } from 'lucide-react';
+import { useDelayedSearch } from '../../hooks/useDelayedSearch';
 
 /**
  * ProductManagementPage Component
- * Issue #19: Admin Product Management
+ * Admin Product Management
  *
  * Dedicated back-office catalog management page for ADMIN users.
  * Provides:
@@ -233,7 +234,7 @@ const STATUS_FILTER_ACTIVE = { ALL: undefined, ACTIVE: true, INACTIVE: false };
 
 export const ProductManagementPage = () => {
   const [products, setProducts] = useState([]);
-  // CHANGE: Products arrive one page at a time; the backend applies the search, status and category.
+  // Products arrive one page at a time; the backend applies the search, status and category.
   const [page, setPage] = useState(0);
   const [pageInfo, setPageInfo] = useState({ totalPages: 0, totalElements: 0 });
   const [counts, setCounts] = useState({ total: 0, active: 0 });
@@ -246,8 +247,6 @@ export const ProductManagementPage = () => {
   const [successMsg, setSuccessMsg] = useState(null);
 
   // Search & Filter state
-  const [searchQuery, setSearchQuery] = useState('');
-  const [appliedSearch, setAppliedSearch] = useState('');
   const [statusFilter, setStatusFilterState] = useState('ALL'); // 'ALL' | 'ACTIVE' | 'INACTIVE'
   const [categoryFilter, setCategoryFilterState] = useState('ALL');
 
@@ -261,19 +260,7 @@ export const ProductManagementPage = () => {
     setPage(0);
   };
 
-  // Apply the typed search after a short pause, starting again from the first page.
-  const appliedSearchRef = useRef('');
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      const text = searchQuery.trim();
-      if (text !== appliedSearchRef.current) {
-        appliedSearchRef.current = text;
-        setAppliedSearch(text);
-        setPage(0);
-      }
-    }, 300);
-    return () => clearTimeout(timer);
-  }, [searchQuery]);
+  const { searchText: searchQuery, setSearchText: setSearchQuery, appliedSearch } = useDelayedSearch(setPage);
 
   const latestRequest = useRef(0);
   const hasLoaded = useRef(false);
@@ -401,9 +388,6 @@ export const ProductManagementPage = () => {
   const totalCount = counts.total;
   const activeCount = counts.active;
   const inactiveCount = Math.max(0, counts.total - counts.active);
-
-  const hasActiveFilters =
-    searchQuery.trim() !== '' || statusFilter !== 'ALL' || categoryFilter !== 'ALL';
 
   const handleClearFilters = () => {
     setSearchQuery('');
@@ -846,13 +830,11 @@ export const ProductManagementPage = () => {
       {/* Product Cards Listing (Directory Layout) */}
       <div className="product-cards-container">
         {loading ? (
-          // CHANGE: Standardized semantic loading state
           <div className="card loading-state table-loading-state">
             <RefreshCw size={28} className="spinner text-primary" />
             <p>Loading bakery products...</p>
           </div>
         ) : totalCount === 0 ? (
-          // CHANGE: Standardized empty dataset state with create CTA
           <div className="card empty-state empty-table-state">
             <div className="empty-icon-circle">
               <Package size={36} />
@@ -865,7 +847,6 @@ export const ProductManagementPage = () => {
             </button>
           </div>
         ) : filteredProducts.length === 0 ? (
-          // CHANGE: Standardized filtered empty state with reset filters CTA
           <div className="card empty-state empty-table-state">
             <div className="empty-icon-circle">
               <Search size={36} />

@@ -20,7 +20,7 @@ import {
   X,
 } from 'lucide-react';
 
-// CHANGE: Order progress lifecycle steps and labels for order history cards
+// Order progress lifecycle steps and labels for order history cards
 const LIFECYCLE_STEPS = ['PLACED', 'CONFIRMED', 'PROCESSING', 'READY', 'DELIVERED'];
 
 const STEP_LABELS = {
@@ -40,7 +40,7 @@ export const OrderHistoryPage = () => {
   const location = useLocation();
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
-  // CHANGE: Orders arrive one page at a time from the backend, newest first
+  // Orders arrive one page at a time from the backend, newest first
   const [page, setPage] = useState(0);
   const [pageInfo, setPageInfo] = useState({ totalPages: 0, totalElements: 0 });
 
@@ -261,7 +261,7 @@ export const OrderHistoryPage = () => {
         <div className="orders-list-grid">
           {orders.map((order) => {
             const currentStatus = order.orderStatus || order.status || 'PLACED';
-            // CHANGE: Customer can cancel orders with PENDING_PAYMENT, PLACED, or CONFIRMED status before kitchen preparation
+            // Customer can cancel orders with PENDING_PAYMENT, PLACED, or CONFIRMED status before kitchen preparation
             const isEligibleForCancel =
               currentStatus === 'PENDING_PAYMENT' || currentStatus === 'PLACED' || currentStatus === 'CONFIRMED';
 
@@ -321,7 +321,7 @@ export const OrderHistoryPage = () => {
                   </div>
                 </div>
 
-                {/* // CHANGE: Added Order Progress Status Bar to history card for active placed orders */}
+                {/* Order progress */}
                 {currentStatus !== 'CANCELLED' && currentStatus !== 'PENDING_PAYMENT' && (
                   <div className="order-card-progress-section">
                     <div className="invoice-stepper-track">
@@ -373,7 +373,6 @@ export const OrderHistoryPage = () => {
                     </div>
                   </div>
 
-                  {/* // CHANGE: Matched visual styling with Admin/Inventory Manager Cancel Order button using btn-sm btn-danger */}
                   <div className="order-card-actions-group">
                     {isEligibleForCancel && (
                       <button
@@ -391,7 +390,6 @@ export const OrderHistoryPage = () => {
                       </button>
                     )}
 
-                    {/* // CHANGE: Renamed button from 'View Invoice' to 'View Details' */}
                     <Link
                       to={`/customer/orders/${order.id}`}
                       className="btn-order-view"

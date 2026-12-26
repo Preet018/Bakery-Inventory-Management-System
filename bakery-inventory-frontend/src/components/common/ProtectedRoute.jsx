@@ -38,7 +38,7 @@ export const ProtectedRoute = ({
   // ---------------------------------------------------------
   // 2. AUTHENTICATED BUT UNAUTHORIZED ROLE -> Access Denied Barrier
   // ---------------------------------------------------------
-  // CHANGE: Enforce strict role boundary and provide role-aware return link
+  // Enforce strict role boundary and provide role-aware return link
   if (
     allowedRoles.length > 0 &&
     !hasAllowedRole(user?.role, allowedRoles)

@@ -116,7 +116,7 @@ Checkout on demand, then asks the backend to verify the payment signature.
 ```text
 src/
 ├── api/           Axios instance: auth header, session renewal, error messages
-├── assets/        logo and images
+├── assets/        logo
 ├── components/
 │   ├── address/   address form and Google Maps location picker
 │   ├── auth/      role sign-in form, password reset
@@ -124,6 +124,7 @@ src/
 │   └── products/  product card
 ├── context/       auth and cart state
 ├── hooks/         useProductCatalog: the storefront's server-side search and paging
+│                  useDelayedSearch: search text sent after a pause in typing
 ├── pages/
 │   ├── public/    home, product detail, sign in, sign up, email verification
 │   ├── customer/  cart, checkout, orders, account

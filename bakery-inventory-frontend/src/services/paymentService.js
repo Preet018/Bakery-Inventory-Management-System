@@ -1,7 +1,7 @@
 import axiosInstance from '../api/axiosInstance';
 
 /**
- * NEW FILE: PaymentService
+ * PaymentService
  * Manages order payment retrieval and Razorpay verification.
  */
 

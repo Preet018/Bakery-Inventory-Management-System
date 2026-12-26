@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import { adminService } from '../../services/adminService';
 import { BackOfficeHeaderBadge } from '../../components/common/BackOfficeHeaderBadge';
-import { getErrorMessage, getFieldErrors } from '../../utils/apiError';
+import { getErrorMessage } from '../../utils/apiError';
 import {
   Shield,
   Users,
@@ -25,7 +25,7 @@ import {
 
 /**
  * UserManagementPage Component
- * Issue #17: Complete Admin User Management for Inventory Manager accounts.
+ * Complete Admin User Management for Inventory Manager accounts.
  *
  * Backed exclusively by backend database endpoints (no localStorage fallbacks):
  * - KPI Metrics: Total, Active, Inactive Inventory Managers.
@@ -528,13 +528,11 @@ export const UserManagementPage = () => {
         </div>
 
         {loading ? (
-          // CHANGE: Standardized semantic loading state
           <div className="loading-state admin-table-container admin-empty-container card">
             <RefreshCw className="spinner" size={28} />
             <p className="mt-2 text-muted">Loading inventory managers from database...</p>
           </div>
         ) : totalManagers === 0 ? (
-          // CHANGE: Standardized empty dataset state with register CTA
           <div className="empty-state card text-center py-8">
             <div className="empty-icon-circle mb-3" style={{ margin: '0 auto' }}>
               <Users size={36} className="text-muted" />
@@ -555,7 +553,6 @@ export const UserManagementPage = () => {
             </button>
           </div>
         ) : filteredManagers.length === 0 ? (
-          // CHANGE: Standardized filtered empty state with clear search action
           <div className="admin-table-container">
             <div className="table-header-strip">
               <span className="table-count-label">

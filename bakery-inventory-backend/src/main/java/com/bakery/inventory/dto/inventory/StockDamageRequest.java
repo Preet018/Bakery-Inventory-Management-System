@@ -11,12 +11,11 @@ import lombok.*;
 @AllArgsConstructor
 public class StockDamageRequest {
 
-    // CHANGE: Quantity is explicitly the amount of stock being damaged.
+    // Quantity is explicitly the amount of stock being damaged.
     @NotNull(message = "Damage quantity is required")
     @Positive(message = "Damage quantity must be greater than zero")
     private Integer quantity;
 
-    // CHANGE: Added validation for optional transaction reason.
     @Size(max = 255, message = "Reason must not exceed 255 characters")
     private String reason;
 }

@@ -105,7 +105,6 @@ export const OrderDetailPage = () => {
     }
   }, [msg]);
 
-  // CHANGE: State management for customer cancellation in View Details page
   const [confirmCancelOpen, setConfirmCancelOpen] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const [actionError, setActionError] = useState(null);
@@ -162,9 +161,8 @@ export const OrderDetailPage = () => {
 
   const currentStatus = order.orderStatus || order.status || 'PLACED';
   const statusMeta = STATUS_META[currentStatus] || STATUS_META.PLACED;
-  const isCancelled = currentStatus === 'CANCELLED';
 
-  // CHANGE: Eligible customer orders can be cancelled while status is PENDING_PAYMENT, PLACED, or CONFIRMED
+  // Eligible customer orders can be cancelled while status is PENDING_PAYMENT, PLACED, or CONFIRMED
   const canCancel = ['PENDING_PAYMENT', 'PLACED', 'CONFIRMED'].includes(currentStatus);
 
   const handleExecuteCancellation = async () => {
@@ -210,7 +208,6 @@ export const OrderDetailPage = () => {
     <div className="invoice-page-wrapper">
       {/* Top Action Bar */}
       <div className="invoice-top-actions-bar">
-        {/* // CHANGE: Renamed to 'Back to My Order History' and styled matching Stock History back-link */}
         <Link to="/customer/orders" className="back-link">
           <ArrowLeft size={16} /> Back to My Order History
         </Link>
@@ -507,7 +504,7 @@ export const OrderDetailPage = () => {
                 <span>Payment Summary</span>
               </div>
 
-              {/* CHANGE: Kept clean business-focused Payment Summary without displaying internal Razorpay Payment ID */}
+              {/* Payment summary (the internal Razorpay id is not shown) */}
               <div className="invoice-panel-detail-row">
                 <span className="invoice-detail-label">Payment Method:</span>
                 <span className="invoice-detail-val strong">
@@ -533,7 +530,7 @@ export const OrderDetailPage = () => {
           </div>
         </div>
 
-        {/* // CHANGE: Cancel Order section on View Details page for eligible customer orders */}
+        {/* Cancel Order section on View Details page for eligible customer orders */}
         {canCancel && (
           <div className="invoice-cancellation-container">
             {actionError && (

@@ -21,19 +21,16 @@ import {
   Star,
   Lock,
   ShoppingBag,
-  CreditCard,
-  CheckCircle2,
   Sparkles,
   Truck,
   ArrowRight,
   Cake,
-  ExternalLink,
 } from 'lucide-react';
 
 /**
  * CheckoutPage Component
  *
- * Implements Issue #09 Checkout & Razorpay Payment Flow:
+ * Checkout & Razorpay Payment Flow:
  *  - Section Order: Order Summary FIRST, followed by Delivery Address, Contact Number, and Payment Method
  *  - Generous and distinct spacing between sections
  *  - Premium, modern bakery UI with rich card styling, badges, and trust indicators
@@ -127,7 +124,7 @@ export const CheckoutPage = () => {
     );
   }
 
-  // Stock / Out-of-Stock check (Issue #07 preserved)
+  // Stock / Out-of-Stock check
   const hasOutOfStockItems = cartItems.some(
     (item) => (item.availableQuantity !== undefined && item.availableQuantity <= 0) || item.isOutOfStock
   );
@@ -531,13 +528,11 @@ export const CheckoutPage = () => {
 
               <div className="step-card-body">
                 {loadingAddresses ? (
-                  // CHANGE: Standardized semantic loading state
                   <div className="loading-state checkout-address-loading">
                     <RefreshCw size={22} className="spinner text-primary" />
                     <span>Loading your saved delivery addresses...</span>
                   </div>
                 ) : addresses.length === 0 ? (
-                  // CHANGE: Standardized semantic empty state
                   <div className="empty-state checkout-no-address-state">
                     <div className="no-address-icon-circle">
                       <MapPin size={26} />

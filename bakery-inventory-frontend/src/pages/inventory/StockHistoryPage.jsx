@@ -20,6 +20,7 @@ import {
   ArrowUpDown,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { useDelayedSearch } from '../../hooks/useDelayedSearch';
 
 /**
  * Human-readable mapping and icons for Stock Transaction Types
@@ -76,7 +77,7 @@ const TRANSACTION_TYPE_META = {
 };
 
 /**
- * StockHistoryPage Component (Issue #13: Stock History Audit Trail)
+ * StockHistoryPage Component (Stock History Audit Trail)
  *
  * Provides:
  * - Full audit trail sorted with newest transactions first.
@@ -99,13 +100,11 @@ export const StockHistoryPage = () => {
   const [refreshing, setRefreshing] = useState(false);
   const [lastUpdated, setLastUpdated] = useState(null);
 
-  // CHANGE: Transactions arrive one page at a time; the backend applies the search, type and sort.
+  // Transactions arrive one page at a time; the backend applies the search, type and sort.
   const [page, setPage] = useState(0);
   const [pageInfo, setPageInfo] = useState({ totalPages: 0, totalElements: 0 });
 
   // Filters & Sorting
-  const [searchQuery, setSearchQuery] = useState('');
-  const [appliedSearch, setAppliedSearch] = useState('');
   const [typeFilter, setTypeFilterState] = useState('ALL');
   const [orderBy, setOrderByState] = useState('DATE'); // 'DATE' | 'PRODUCT' | 'ID'
 
@@ -122,19 +121,7 @@ export const StockHistoryPage = () => {
     setPage(0);
   };
 
-  // Apply the typed search after a short pause, starting again from the first page.
-  const appliedSearchRef = useRef('');
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      const text = searchQuery.trim();
-      if (text !== appliedSearchRef.current) {
-        appliedSearchRef.current = text;
-        setAppliedSearch(text);
-        setPage(0);
-      }
-    }, 300);
-    return () => clearTimeout(timer);
-  }, [searchQuery]);
+  const { searchText: searchQuery, setSearchText: setSearchQuery, appliedSearch } = useDelayedSearch(setPage);
 
   // Each transaction carries its product name, so the product catalog is not needed.
   const fetchTransactionsAndProducts = async (isManualRefresh = false) => {

@@ -3,7 +3,7 @@ package com.bakery.inventory;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 
-// CHANGE: Enabled Spring async execution for non-blocking email delivery
+// Emails are sent with @Async, off the request thread
 @SpringBootApplication
 @org.springframework.scheduling.annotation.EnableAsync
 public class BakeryInventoryManagementApplication {

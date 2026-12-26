@@ -9,7 +9,6 @@ import {
   Cake,
   LogOut,
   Package,
-  Layers,
   Tag,
   User,
   Users,

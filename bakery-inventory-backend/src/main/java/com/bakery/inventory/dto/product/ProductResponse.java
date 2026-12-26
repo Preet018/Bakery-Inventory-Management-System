@@ -19,6 +19,6 @@ public class ProductResponse {
     private Integer supplierId;
     private Boolean isActive;
     private List<ProductImageResponse> images;
-    // CHANGE: Added availableQuantity to provide stock availability for cart and catalog (Issue #07)
+    // Units that can be bought now: stock minus units held by unpaid orders
     private Integer availableQuantity;
 }

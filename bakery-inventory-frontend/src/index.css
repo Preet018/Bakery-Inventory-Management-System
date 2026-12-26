@@ -515,7 +515,6 @@ a:hover {
   background-color: #DC2626;
 }
 
-/* // CHANGE: Added disabled state for btn-danger */
 .btn-danger:disabled {
   opacity: 0.6;
   cursor: not-allowed;
@@ -2347,7 +2346,7 @@ input[type="password"]::-webkit-credentials-auto-fill-button {
 }
 
 /* ==========================================================================
-   INVENTORY MANAGER BACK-OFFICE DASHBOARD STYLES (Issue #11)
+   INVENTORY MANAGER BACK-OFFICE DASHBOARD STYLES
    ========================================================================== */
 
 /* Dashboard Container & Navigation Alignment */
@@ -3414,7 +3413,7 @@ input[type="password"]::-webkit-credentials-auto-fill-button {
 }
 
 /* ==========================================================================
-   STOCK HISTORY AUDIT TRAIL STYLES (Issue #13)
+   STOCK HISTORY AUDIT TRAIL STYLES
    ========================================================================== */
 
 .back-link {
@@ -3513,7 +3512,7 @@ input[type="password"]::-webkit-credentials-auto-fill-button {
 }
 
 /* ==========================================================================
-   SUPPLIER MANAGEMENT STYLES (Issue #14)
+   SUPPLIER MANAGEMENT STYLES
    ========================================================================== */
 
 .supplier-metrics-grid {
@@ -4704,7 +4703,7 @@ body.modal-open {
 }
 
 /* =========================================================
-   PRODUCT DETAILS PAGE (Issue #06 Revised Storefront Flow)
+   PRODUCT DETAILS PAGE
    ========================================================= */
 .product-detail-page {
   padding-top: 1.5rem;
@@ -5177,7 +5176,7 @@ body.modal-open {
 }
 
 /* =========================================================
-   CHANGE: Issue #24 — Comprehensive Responsive Design System
+   Responsive design
    ========================================================= */
 
 /* Mobile menu toggle button — hidden on desktop */
@@ -5673,7 +5672,7 @@ body.modal-open {
 }
 
 /* ==========================================================================
-   Saved Addresses & Google Maps Location Picker (Issue #08)
+   Saved Addresses & Google Maps Location Picker
    ========================================================================== */
 
 .saved-addresses-section {
@@ -6159,7 +6158,7 @@ body.modal-open {
 }
 
 /* ==========================================================================
-   Checkout Page Enhancements (Issue #09 - Restyled & Reordered)
+   Checkout Page Enhancements
    ========================================================================== */
 
 .checkout-page.page-container {
@@ -6959,10 +6958,10 @@ body.modal-open {
 }
 
 /* ==========================================================================
-   ADMIN ORDER MANAGEMENT STYLES (Issue #15)
+   ADMIN ORDER MANAGEMENT STYLES
    ========================================================================== */
 
-/* // CHANGE: Container max-width aligned with backoffice standard (1440px) in main layout section */
+/* Container max-width aligned with backoffice standard (1440px) in main layout section */
 
 .admin-orders-metrics-grid {
   grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)) !important;
@@ -7435,7 +7434,7 @@ body.modal-open {
 }
 
 /* ==========================================================================
-   ADMIN DASHBOARD STYLES (Issue #16)
+   ADMIN DASHBOARD STYLES
    ========================================================================== */
 
 .admin-badge {
@@ -7919,7 +7918,7 @@ body.modal-open {
 }
 
 /* ==========================================================================
-   PRODUCT MANAGEMENT STYLES (Issue #19 — Admin Product Directory)
+   PRODUCT MANAGEMENT STYLES (Admin Product Directory)
    ========================================================================== */
 
 .product-cards-container {
@@ -8460,7 +8459,7 @@ body.modal-open {
   margin-left: 0.2rem;
 }
 
-/* // CHANGE: Progress status bar inside customer order history card */
+/* Progress status bar inside customer order history card */
 .order-card-progress-section {
   padding: 1.1rem 0.5rem 0.5rem;
   margin: 0.75rem 0 0.5rem;
@@ -9129,7 +9128,7 @@ body.modal-open {
   line-height: 1.4;
 }
 
-/* // CHANGE: Cancellation Action Section on View Details page */
+/* Cancellation Action Section on View Details page */
 .invoice-cancellation-container {
   margin-top: 1.75rem;
 }
@@ -9169,7 +9168,7 @@ body.modal-open {
 }
 
 /* =========================================================
-   // CHANGE: ADMIN / INVENTORY MANAGER ORDERS TABLE LAYOUT & SIZING
+   ADMIN / INVENTORY MANAGER ORDERS TABLE LAYOUT & SIZING
    ========================================================= */
 
 .admin-orders-page .table-responsive {
@@ -9203,7 +9202,7 @@ body.modal-open {
   border-top: 1px solid var(--color-border);
 }
 
-/* // CHANGE: Boundary padding matching table header strip */
+/* Boundary padding matching table header strip */
 .admin-orders-table th:first-child,
 .admin-orders-table td:first-child {
   padding-left: 1.25rem !important;
@@ -9257,7 +9256,7 @@ body.modal-open {
   white-space: nowrap;
 }
 
-/* // CHANGE: Flexible Items Summary container utilizing available width without artificial truncation */
+/* Flexible Items Summary container utilizing available width without artificial truncation */
 .order-items-summary-cell {
   display: flex;
   flex-direction: column;
@@ -9277,7 +9276,7 @@ body.modal-open {
   white-space: nowrap;
 }
 
-/* // CHANGE: Ellipsis handling for items names preview ensuring flex bounds */
+/* Ellipsis handling for items names preview ensuring flex bounds */
 .items-names-preview {
   font-size: 0.81rem;
   color: var(--color-text-main, #374151);
@@ -9295,7 +9294,7 @@ body.modal-open {
   white-space: nowrap;
 }
 
-/* // CHANGE: Clean Actions cell and button group sizing aligned to right boundary */
+/* Clean Actions cell and button group sizing aligned to right boundary */
 .admin-orders-table .actions-cell {
   white-space: nowrap;
   text-align: right;

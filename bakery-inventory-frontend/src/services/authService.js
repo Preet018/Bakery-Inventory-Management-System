@@ -1,7 +1,7 @@
 import axiosInstance from '../api/axiosInstance';
 
 /**
- * NEW FILE: AuthService
+ * AuthService
  * Encapsulates all authentication-related REST API endpoints.
  */
 
@@ -70,7 +70,6 @@ export const authService = {
     return response.data;
   },
 
-  // CHANGE: Renamed from changePassword → resetPassword for accuracy.
   // This is an OTP-based password reset (unauthenticated), not an
   // authenticated "change password" flow.
   resetPassword: async (passwordData) => {

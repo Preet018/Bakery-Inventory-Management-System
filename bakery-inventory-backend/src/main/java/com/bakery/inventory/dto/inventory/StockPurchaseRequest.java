@@ -11,12 +11,11 @@ import lombok.*;
 @AllArgsConstructor
 public class StockPurchaseRequest {
 
-    // CHANGE: Quantity is explicitly the amount of stock being purchased.
+    // Quantity is explicitly the amount of stock being purchased.
     @NotNull(message = "Purchase quantity is required")
     @Positive(message = "Purchase quantity must be greater than zero")
     private Integer quantity;
 
-    // CHANGE: Added validation for optional transaction reason.
     @Size(max = 255, message = "Reason must not exceed 255 characters")
     private String reason;
 }

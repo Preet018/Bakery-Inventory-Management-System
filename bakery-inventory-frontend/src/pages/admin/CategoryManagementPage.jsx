@@ -4,7 +4,6 @@ import { BackOfficeHeaderBadge } from '../../components/common/BackOfficeHeaderB
 import { CustomSelect } from '../../components/common/CustomSelect';
 import { getErrorMessage } from '../../utils/apiError';
 import {
-  Shield,
   Layers,
   Plus,
   Trash2,
@@ -18,7 +17,7 @@ import {
 
 /**
  * CategoryManagementPage Component
- * Issue #18: Admin Category Management
+ * Admin Category Management
  *
  * Provides:
  * 1. View/list categories
@@ -27,7 +26,7 @@ import {
  * 4. Result count ("Showing X of Y categories")
  * 5. Create category modal (reusing { name })
  * 6. Delete category with backend validation error handling
- * (Category editing is intentionally out of scope for Issue #18)
+ * (Category editing is intentionally not offered here)
  */
 export const CategoryManagementPage = () => {
   const [categories, setCategories] = useState([]);
@@ -276,13 +275,11 @@ export const CategoryManagementPage = () => {
           3. CATEGORIES TABLE & LIST
           =================================================== */}
       {loading ? (
-        // CHANGE: Standardized semantic loading state
         <div className="loading-state admin-table-container admin-empty-container card">
           <RefreshCw className="spinner" size={28} />
           <p className="mt-2 text-muted">Loading categories from database...</p>
         </div>
       ) : categories.length === 0 ? (
-        // CHANGE: Standardized empty dataset state with create CTA
         <div className="empty-state card text-center py-8">
           <Layers size={48} className="text-muted mb-2" />
           <h3>No Categories Found</h3>
@@ -300,7 +297,6 @@ export const CategoryManagementPage = () => {
           </button>
         </div>
       ) : filteredCategories.length === 0 ? (
-        // CHANGE: Standardized filtered empty state with clear search CTA
         <div className="table-responsive card inventory-table-card">
           <div className="table-header-strip">
             <span className="table-count-label">

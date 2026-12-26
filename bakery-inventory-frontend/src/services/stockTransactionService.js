@@ -2,7 +2,7 @@ import axiosInstance from '../api/axiosInstance';
 import { listParams } from '../utils/paging';
 
 /**
- * NEW FILE: StockTransactionService
+ * StockTransactionService
  * Fetch audit logs of all inventory transactions.
  */
 

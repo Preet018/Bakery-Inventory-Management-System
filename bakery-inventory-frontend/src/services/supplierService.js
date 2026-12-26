@@ -2,7 +2,7 @@ import axiosInstance from '../api/axiosInstance';
 import { listParams } from '../utils/paging';
 
 /**
- * NEW FILE: SupplierService
+ * SupplierService
  * Supplier directory and status management for inventory purchasing.
  */
 
@@ -19,7 +19,7 @@ export const supplierService = {
   },
 
   createSupplier: async (supplierData) => {
-    // CHANGE: Backend SupplierRequest expects { name, email, phone, address }
+    // Backend SupplierRequest expects { name, email, phone, address }
     const response = await axiosInstance.post('/api/suppliers', supplierData);
     return response.data;
   },

@@ -2,7 +2,7 @@ import axiosInstance, { API_BASE_URL } from '../api/axiosInstance';
 import { listParams, pageContent } from '../utils/paging';
 
 /**
- * NEW FILE: ProductService
+ * ProductService
  * Handles catalog browsing, product creation with image upload, updating, activation.
  */
 

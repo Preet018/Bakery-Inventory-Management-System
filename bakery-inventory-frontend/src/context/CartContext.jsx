@@ -5,7 +5,7 @@ import { productService } from '../services/productService';
  * CartContext
  *
  * Manages customer shopping cart state, item quantities, localStorage persistence,
- * real-time server inventory validation, and stock limits (Issue #07).
+ * real-time server inventory validation, and stock limits.
  */
 
 const CartContext = createContext(null);
@@ -37,7 +37,7 @@ export const CartProvider = ({ children }) => {
     }
   }, [cartItems]);
 
-  // CHANGE: CartContext owns validateCart() — refreshes cart against latest server product data (Issue #07)
+  // CartContext owns validateCart() — refreshes cart against latest server product data
   const validateCart = useCallback(async () => {
     try {
       // Only the products in the cart are fetched, not the whole catalog.
@@ -108,12 +108,12 @@ export const CartProvider = ({ children }) => {
     }
   }, []);
 
-  // CHANGE: Validate cart on initial mount/startup
+  // Validate cart on initial mount/startup
   useEffect(() => {
     validateCart();
   }, [validateCart]);
 
-  // CHANGE: Stock-aware addToCart factoring in existing cart quantity and server availableQuantity (Issue #07)
+  // Stock-aware addToCart factoring in existing cart quantity and server availableQuantity
   const addToCart = (product, quantity = 1) => {
     const qtyToAdd = Math.max(1, parseInt(quantity, 10) || 1);
     const availableStock =
@@ -186,7 +186,7 @@ export const CartProvider = ({ children }) => {
     setCartItems((prevItems) => prevItems.filter((item) => item.id !== productId));
   };
 
-  // CHANGE: Quantity update enforcing 1 <= newQuantity <= availableQuantity
+  // Quantity update enforcing 1 <= newQuantity <= availableQuantity
   const updateQuantity = (productId, newQuantity) => {
     const qty = parseInt(newQuantity, 10);
     if (isNaN(qty) || qty <= 0) {

@@ -2,27 +2,23 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { productService } from '../services/productService';
 import { categoryService } from '../services/categoryService';
 import { pageContent, pageMeta } from '../utils/paging';
-
-const SEARCH_DELAY_MS = 300;
+import { useDelayedSearch } from './useDelayedSearch';
 
 /**
- * One page of active products for the storefront, filtered on the server.
+ * One page of active products for the storefront, filtered by category and product name on
+ * the server.
  *
  * Search text is sent after a short pause in typing, and changing the search or the category goes back
  * to the first page. While a later page loads, the current products stay on screen; `loading` is only
  * true until the first page (or a retry) arrives.
  *
- * @param {'name' | 'q'} searchParam - 'name' matches product names only; 'q' also matches #id, description,
- *   category and supplier.
  * @param {number} pageSize - products per page
  */
-export const useProductCatalog = ({ searchParam = 'q', pageSize = 12 } = {}) => {
+export const useProductCatalog = ({ pageSize = 12 } = {}) => {
   const [categories, setCategories] = useState([]);
   const [products, setProducts] = useState([]);
   const [meta, setMeta] = useState({ page: 0, totalPages: 0, totalElements: 0 });
   const [page, setPage] = useState(0);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [appliedSearch, setAppliedSearch] = useState('');
   const [selectedCategory, setSelectedCategoryState] = useState('ALL');
   const [loading, setLoading] = useState(true);
   const [fetching, setFetching] = useState(false);
@@ -38,19 +34,7 @@ export const useProductCatalog = ({ searchParam = 'q', pageSize = 12 } = {}) => 
       .catch((err) => console.error('Failed to load categories:', err));
   }, []);
 
-  // Apply the typed search after a pause, starting again from the first page.
-  const appliedSearchRef = useRef('');
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      const text = searchQuery.trim();
-      if (text !== appliedSearchRef.current) {
-        appliedSearchRef.current = text;
-        setAppliedSearch(text);
-        setPage(0);
-      }
-    }, SEARCH_DELAY_MS);
-    return () => clearTimeout(timer);
-  }, [searchQuery]);
+  const { searchText: searchQuery, setSearchText: setSearchQuery, appliedSearch } = useDelayedSearch(setPage);
 
   const setSelectedCategory = useCallback((value) => {
     setSelectedCategoryState(value);
@@ -67,7 +51,7 @@ export const useProductCatalog = ({ searchParam = 'q', pageSize = 12 } = {}) => 
         size: pageSize,
         active: true,
         categoryId: selectedCategory,
-        [searchParam]: appliedSearch,
+        name: appliedSearch,
       })
       .then((data) => {
         if (requestId !== latestRequest.current) return;
@@ -88,7 +72,7 @@ export const useProductCatalog = ({ searchParam = 'q', pageSize = 12 } = {}) => 
         setFetching(false);
         setLoading(false);
       });
-  }, [page, pageSize, selectedCategory, appliedSearch, searchParam, reloadKey]);
+  }, [page, pageSize, selectedCategory, appliedSearch, reloadKey]);
 
   const reload = useCallback(() => {
     setLoading(true);
