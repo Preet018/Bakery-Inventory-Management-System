@@ -1,0 +1,327 @@
+/* Back-Office Inventory Table */
+.inventory-table-card {
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  background: white;
+}
+
+.table-header-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 48px;
+  min-height: 48px;
+  padding: 0 1.25rem;
+  border-bottom: 1px solid var(--color-border);
+  background: #FAF9F6;
+  box-sizing: border-box;
+}
+
+.table-count-label {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+  font-size: 0.85rem;
+  color: var(--color-text-muted);
+}
+
+.table-responsive {
+  overflow-x: auto;
+  width: 100%;
+}
+
+.inventory-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.inventory-table.dense-table,
+.inventory-dashboard-page .inventory-table,
+.stock-history-page .inventory-table {
+  min-width: 960px;
+}
+
+.inventory-table th {
+  background-color: #F9FAFB;
+  padding: 0.85rem 1.15rem;
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  font-weight: 700;
+  color: var(--color-text-muted);
+  border-bottom: 1px solid var(--color-border);
+  white-space: nowrap;
+}
+
+.inventory-table td {
+  padding: 0.95rem 1.15rem;
+  border-top: 1px solid var(--color-border);
+  font-size: 0.9rem;
+  vertical-align: middle;
+}
+
+.inventory-row {
+  transition: background-color var(--transition-fast);
+}
+
+.inventory-row:hover {
+  background-color: #FDFBF7;
+}
+
+.row-low-stock {
+  background-color: #FFFDF5;
+}
+
+.row-low-stock:hover {
+  background-color: #FEF9E7;
+}
+
+.row-out-of-stock {
+  background-color: #FFF5F5;
+}
+
+.row-out-of-stock:hover {
+  background-color: #FEE2E2;
+}
+
+.product-cell {
+  display: flex;
+  flex-direction: column;
+}
+
+.product-cell-name {
+  color: var(--color-dark);
+  font-size: 0.95rem;
+}
+
+.product-cell-id {
+  font-size: 0.75rem;
+  color: var(--color-text-muted);
+  margin-top: 0.1rem;
+}
+
+.category-pill {
+  display: inline-block;
+  padding: 0.2rem 0.6rem;
+  border-radius: var(--radius-full);
+  background: #F3F4F6;
+  color: var(--color-text-main);
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* Status Badges for Back-Office Table */
+.stock-badge-table {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 0.25rem 0.65rem;
+  border-radius: var(--radius-full);
+  white-space: nowrap;
+}
+
+.stock-badge-table.badge-optimal {
+  background-color: #D1FAE5;
+  color: #047857;
+}
+
+.stock-badge-table.badge-low {
+  background-color: #FEF3C7;
+  color: #B45309;
+}
+
+/* Total Stock Cell & Reserved Tag */
+.total-stock-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.total-stock-number {
+  font-size: 0.95rem;
+  color: var(--color-dark);
+}
+
+.reserved-stock-tag {
+  font-size: 0.72rem;
+  color: var(--color-text-muted);
+  font-style: italic;
+}
+
+/* Stock Units & Meter Bar */
+.stock-unit-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 110px;
+}
+
+.stock-unit-number {
+  font-size: 1.05rem;
+  font-family: var(--font-heading);
+}
+
+.unit-label {
+  font-size: 0.75rem;
+  font-weight: normal;
+  color: var(--color-text-muted);
+}
+
+.stock-meter-bar {
+  width: 100%;
+  max-width: 120px;
+  height: 5px;
+  background-color: #E5E7EB;
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.stock-meter-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.3s ease;
+}
+
+.fill-success {
+  background-color: #10B981;
+}
+
+.fill-amber {
+  background-color: #F59E0B;
+}
+
+.fill-danger {
+  background-color: #EF4444;
+}
+
+.threshold-cell {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.threshold-value {
+  font-weight: 600;
+  color: var(--color-text-main);
+  font-size: 0.9rem;
+}
+
+.threshold-edit-btn {
+  background: none;
+  border: none;
+  color: var(--color-text-muted);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.2rem;
+  border-radius: 4px;
+  transition: all var(--transition-fast);
+}
+
+.threshold-edit-btn:hover {
+  color: var(--color-primary);
+  background: #FEF3C7;
+}
+
+.actions-column-header,
+.actions-cell {
+  min-width: 395px;
+  text-align: left;
+}
+
+.action-buttons-group {
+  display: flex;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 0.35rem;
+  flex-wrap: nowrap;
+}
+
+/* Unified Action Button Sizing & Consistency */
+.btn-sm {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 32px;
+  min-height: 32px;
+  max-height: 32px;
+  padding: 0 0.65rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  line-height: 1;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all var(--transition-fast);
+  box-sizing: border-box;
+  vertical-align: middle;
+  flex-shrink: 0;
+}
+
+.btn-sm:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+}
+
+.btn-sm.btn-success {
+  background-color: var(--color-success);
+  color: white;
+  border-color: var(--color-success);
+}
+
+.btn-sm.btn-success:hover {
+  background-color: #059669;
+  border-color: #059669;
+}
+
+.btn-sm.btn-secondary {
+  background-color: #F3F4F6;
+  color: var(--color-text-main);
+  border-color: var(--color-border);
+}
+
+.btn-sm.btn-secondary:hover {
+  background-color: #E5E7EB;
+  border-color: #D1D5DB;
+}
+
+.btn-sm.btn-danger {
+  background-color: var(--color-danger);
+  color: white;
+  border-color: var(--color-danger);
+}
+
+.btn-sm.btn-danger:hover {
+  background-color: #DC2626;
+  border-color: #DC2626;
+}
+
+.btn-sm.btn-warning {
+  background-color: #F59E0B;
+  color: white;
+  border-color: #F59E0B;
+}
+
+.btn-sm.btn-warning:hover {
+  background-color: #D97706;
+  border-color: #D97706;
+}
+
+.btn-sm.btn-outline {
+  background-color: transparent;
+  color: var(--color-text-main);
+  border-color: var(--color-border);
+}
+
+.btn-sm.btn-outline:hover {
+  background-color: #FEF3C7;
+  border-color: var(--color-primary);
+  color: var(--color-primary-hover);
+}

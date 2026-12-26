@@ -1,0 +1,24 @@
+/* Print Styles */
+@media print {
+  body {
+    background: #FFFFFF !important;
+  }
+  
+  .bakery-navbar,
+  .footer,
+  .invoice-top-actions-bar,
+  .invoice-stepper-card {
+    display: none !important;
+  }
+
+  .invoice-page-wrapper {
+    padding: 0 !important;
+    max-width: 100% !important;
+  }
+
+  .invoice-paper-card {
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+  }
+}

@@ -1,0 +1,538 @@
+/* ==========================================================================
+   CART & CHECKOUT LUXURY STYLES
+   ========================================================================== */
+.cart-page {
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 2.5rem 1.5rem 4rem;
+}
+
+.cart-header-section {
+  margin-bottom: 2rem;
+}
+
+.cart-page-title {
+  font-family: var(--font-heading);
+  font-size: 2.1rem;
+  font-weight: 800;
+  color: var(--color-dark, #451A03);
+  margin-bottom: 0.35rem;
+  letter-spacing: -0.02em;
+}
+
+.cart-page-subtitle {
+  font-size: 1rem;
+  color: var(--color-text-muted, #78350F);
+  margin: 0;
+}
+
+.cart-grid {
+  display: grid;
+  grid-template-columns: 1fr 380px;
+  gap: 2rem;
+  align-items: start;
+}
+
+/* Cart Item Container Card */
+.cart-card {
+  background: white;
+  border-radius: 20px;
+  border: 1px solid rgba(253, 230, 138, 0.7);
+  box-shadow: 0 4px 24px rgba(120, 53, 15, 0.05);
+  padding: 1.75rem 2rem;
+}
+
+.cart-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 1.25rem;
+  border-bottom: 1px solid #F3F4F6;
+  margin-bottom: 0.5rem;
+}
+
+.cart-count-title {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.cart-count-title h3 {
+  font-size: 1.25rem;
+  font-weight: 800;
+  color: #451A03;
+  margin: 0;
+}
+
+.cart-items-pill {
+  background: #FEF3C7;
+  color: #92400E;
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 9999px;
+  border: 1px solid #FDE68A;
+}
+
+.btn-clear-cart {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  background: transparent;
+  border: 1px solid transparent;
+  color: #EF4444;
+  font-size: 0.85rem;
+  font-weight: 600;
+  padding: 0.4rem 0.75rem;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.btn-clear-cart:hover {
+  background: #FEF2F2;
+  border-color: #FECACA;
+  color: #DC2626;
+}
+
+/* Individual Cart Item */
+.cart-item {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+  padding: 1.25rem 0;
+  border-bottom: 1px solid #F3F4F6;
+  transition: all 0.2s ease;
+}
+
+.cart-item:last-child {
+  border-bottom: none;
+  padding-bottom: 0.25rem;
+}
+
+.cart-item.item-out-of-stock {
+  background-color: #FEF2F2;
+  border: 1px solid #FECACA;
+  border-radius: 12px;
+  padding: 1.25rem;
+  margin: 0.75rem 0;
+}
+
+.cart-item-img-wrapper {
+  width: 84px;
+  height: 84px;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid #FDE68A;
+  background: #FFFDF9;
+  flex-shrink: 0;
+  box-shadow: 0 2px 8px rgba(120, 53, 15, 0.06);
+}
+
+.cart-item-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.3s ease;
+}
+
+.cart-item:hover .cart-item-img {
+  transform: scale(1.05);
+}
+
+.cart-item-details {
+  flex: 1;
+  min-width: 0;
+}
+
+.cart-item-name {
+  font-family: var(--font-heading);
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: #451A03;
+  margin: 0 0 0.25rem;
+  line-height: 1.25;
+}
+
+.cart-item-price {
+  font-size: 0.88rem;
+  color: #78350F;
+  font-weight: 500;
+}
+
+/* Stock Notices */
+.cart-stock-notice {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.74rem;
+  font-weight: 700;
+  margin-top: 0.4rem;
+  padding: 3px 8px;
+  border-radius: 6px;
+}
+
+.cart-stock-notice.out-of-stock {
+  background-color: #FEE2E2;
+  color: #DC2626;
+  border: 1px solid #FECACA;
+}
+
+.cart-stock-notice.max-reached {
+  background-color: #FEF3C7;
+  color: #B45309;
+  border: 1px solid #FDE68A;
+}
+
+/* QTY Stepper Pill */
+.cart-item-qty-wrap {
+  flex-shrink: 0;
+}
+
+.cart-item-qty {
+  display: inline-flex;
+  align-items: center;
+  background: #FFFDF9;
+  border: 1px solid #E5E7EB;
+  border-radius: 10px;
+  padding: 2px 4px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02);
+}
+
+.qty-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 7px;
+  border: none;
+  background: transparent;
+  color: #78350F;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.15s ease;
+}
+
+.qty-btn:hover:not(:disabled) {
+  background: #FEF3C7;
+  color: #B45309;
+}
+
+.qty-btn:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+
+.qty-value {
+  min-width: 32px;
+  text-align: center;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: #451A03;
+  font-family: monospace, sans-serif;
+}
+
+/* Subtotal */
+.cart-item-subtotal {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  min-width: 90px;
+  flex-shrink: 0;
+}
+
+.subtotal-label {
+  font-size: 0.7rem;
+  color: #9CA3AF;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  font-weight: 600;
+}
+
+.subtotal-amount {
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: var(--color-primary, #D97706);
+  font-family: monospace, sans-serif;
+}
+
+/* Remove button */
+.btn-remove-item {
+  background: transparent;
+  border: none;
+  color: #9CA3AF;
+  padding: 8px;
+  border-radius: 8px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s ease;
+  flex-shrink: 0;
+}
+
+.btn-remove-item:hover {
+  background: #FEE2E2;
+  color: #EF4444;
+  transform: scale(1.1);
+}
+
+/* Summary Card on Right */
+.cart-summary-column {
+  position: sticky;
+  top: 100px;
+}
+
+.summary-card {
+  background: white;
+  border-radius: 20px;
+  border: 1px solid rgba(253, 230, 138, 0.7);
+  box-shadow: 0 4px 24px rgba(120, 53, 15, 0.05);
+  padding: 1.75rem 2rem;
+}
+
+.summary-title {
+  font-size: 1.25rem;
+  font-weight: 800;
+  color: #451A03;
+  margin: 0 0 1.25rem;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid #F3F4F6;
+}
+
+.summary-breakdown {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.summary-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.95rem;
+}
+
+.summary-label {
+  color: #6B7280;
+  font-weight: 500;
+}
+
+.summary-value {
+  color: #1F2937;
+  font-weight: 700;
+}
+
+.delivery-free-badge {
+  background: #ECFDF5;
+  color: #059669;
+  font-size: 0.75rem;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 9999px;
+  border: 1px solid #A7F3D0;
+}
+
+.summary-divider {
+  border-top: 1.5px dashed #E5E7EB;
+  margin: 1.25rem 0;
+}
+
+.summary-total {
+  margin-bottom: 1.5rem;
+}
+
+.summary-total span:first-child {
+  font-size: 1.1rem;
+  font-weight: 800;
+  color: #451A03;
+}
+
+.total-amount-highlight {
+  font-size: 1.55rem;
+  font-weight: 800;
+  color: var(--color-primary, #D97706);
+}
+
+.btn-checkout {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  background: linear-gradient(135deg, #D97706, #B45309);
+  color: white !important;
+  font-size: 1.05rem;
+  font-weight: 700;
+  padding: 0.95rem 1.5rem;
+  border-radius: 12px;
+  border: none;
+  cursor: pointer;
+  box-shadow: 0 4px 16px rgba(217, 119, 6, 0.35);
+  transition: all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+  text-decoration: none;
+}
+
+.btn-checkout:hover:not(:disabled) {
+  background: linear-gradient(135deg, #B45309, #92400E);
+  transform: translateY(-2px);
+  box-shadow: 0 6px 20px rgba(217, 119, 6, 0.45);
+}
+
+.btn-checkout:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+
+.continue-shopping-link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  margin-top: 1.25rem;
+  color: #B45309;
+  font-weight: 600;
+  font-size: 0.9rem;
+  text-decoration: none;
+  transition: color 0.2s ease;
+}
+
+.continue-shopping-link:hover {
+  color: #78350F;
+  text-decoration: underline;
+}
+
+/* Trust Badges */
+.cart-trust-badges {
+  margin-top: 1.75rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid #F3F4F6;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.trust-badge-item {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 0.82rem;
+  color: #6B7280;
+  font-weight: 500;
+}
+
+.trust-icon {
+  color: #D97706;
+  flex-shrink: 0;
+}
+
+/* Empty Cart Card */
+.empty-cart-card {
+  max-width: 520px;
+  margin: 3rem auto;
+  text-align: center;
+  padding: 3.5rem 2rem;
+  background: white;
+  border-radius: 24px;
+  border: 1px solid rgba(253, 230, 138, 0.7);
+  box-shadow: 0 8px 30px rgba(120, 53, 15, 0.06);
+}
+
+.empty-icon-circle {
+  width: 90px;
+  height: 90px;
+  margin: 0 auto 1.5rem;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #FEF3C7, #FDE68A);
+  color: #B45309;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 14px rgba(217, 119, 6, 0.2);
+}
+
+.empty-cart-card h2 {
+  font-family: var(--font-heading);
+  font-size: 1.65rem;
+  color: #451A03;
+  margin-bottom: 0.5rem;
+}
+
+.empty-cart-card p {
+  color: #78350F;
+  font-size: 0.95rem;
+  margin-bottom: 1.75rem;
+}
+
+.btn-explore {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.85rem 1.75rem;
+  border-radius: 12px;
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+/* Cart adjustment notification banner */
+.cart-adjustment-banner {
+  background-color: #FFFBEB;
+  border: 1px solid #FCD34D;
+  border-radius: var(--radius-sm);
+  padding: 0.75rem 1rem;
+  margin-bottom: 1.25rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.cart-notice-content {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  color: #92400E;
+  font-size: 0.88rem;
+  font-weight: 500;
+}
+
+.cart-notice-icon {
+  color: #D97706;
+  flex-shrink: 0;
+}
+
+.btn-notice-dismiss {
+  background: transparent;
+  border: none;
+  color: #92400E;
+  cursor: pointer;
+  padding: 2px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+}
+
+.btn-notice-dismiss:hover {
+  background-color: rgba(217, 119, 6, 0.15);
+}
+
+.checkout-blocked-notice {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.78rem;
+  color: #DC2626;
+  background-color: #FEF2F2;
+  border: 1px solid #FECACA;
+  padding: 0.55rem 0.75rem;
+  border-radius: var(--radius-sm);
+  margin-top: 0.75rem;
+  line-height: 1.35;
+}
+
+.checkout-blocked-notice svg {
+  flex-shrink: 0;
+}

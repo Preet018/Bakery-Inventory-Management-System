@@ -1,0 +1,495 @@
+/* =========================================================
+   Responsive design
+   ========================================================= */
+
+/* Mobile menu toggle button — hidden on desktop */
+.mobile-menu-toggle {
+  display: none;
+  background: none;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  padding: 0.4rem;
+  cursor: pointer;
+  color: var(--color-dark);
+  transition: all var(--transition-fast);
+}
+
+.mobile-menu-toggle:hover {
+  background-color: var(--color-primary-light);
+  color: var(--color-primary);
+  border-color: var(--color-primary);
+}
+
+/* On desktop, navbar-collapsible is a transparent flex wrapper */
+.navbar-collapsible {
+  display: contents;
+}
+
+/* Responsive breakpoint — Tablet & Small Laptop (≤960px) */
+@media (max-width: 960px) {
+  /* Show hamburger button on tablet and below */
+  .mobile-menu-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* Navbar container wraps to allow collapsible content below brand row */
+  .navbar-container {
+    flex-wrap: wrap;
+    padding: 0.65rem 1.25rem;
+  }
+
+  /* Collapsible wrapper — hidden by default on mobile/tablet */
+  .navbar-collapsible {
+    display: none;
+    flex-direction: column;
+    width: 100%;
+    gap: 0.75rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--color-border);
+    margin-top: 0.75rem;
+  }
+
+  /* When mobile menu is open, show the collapsible wrapper */
+  .navbar-collapsible.mobile-menu-open {
+    display: flex;
+  }
+
+  /* Nav links stack vertically on mobile/tablet */
+  .navbar-links {
+    flex-direction: column;
+    gap: 0.45rem;
+    width: 100%;
+    border-radius: var(--radius-md);
+    padding: 0.5rem;
+  }
+
+  /* Nav link pills become full-width on mobile/tablet */
+  .navbar-links .nav-link {
+    width: 100%;
+    justify-content: flex-start;
+    padding: 0.6rem 1rem;
+    border-radius: var(--radius-sm);
+    box-sizing: border-box;
+  }
+
+  /* Navbar actions stack vertically on mobile/tablet */
+  .navbar-actions {
+    flex-direction: column;
+    width: 100%;
+    gap: 0.75rem;
+    padding-top: 0.5rem;
+    border-top: 1px solid var(--color-border);
+  }
+
+  /* User profile menu flows horizontally on full-width mobile banner */
+  .user-profile-menu {
+    flex-direction: row;
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  /* Guest auth buttons stretch on mobile/tablet */
+  .auth-buttons {
+    display: flex;
+    gap: 0.5rem;
+    width: 100%;
+  }
+
+  .auth-buttons .btn-secondary,
+  .auth-buttons .btn-primary {
+    flex: 1;
+    text-align: center;
+    justify-content: center;
+    font-size: 0.88rem;
+    padding: 0.55rem 0.75rem;
+  }
+
+  /* Role split login layout */
+  .role-split-page {
+    padding: 1.25rem 1rem;
+  }
+
+  .role-split-layout {
+    grid-template-columns: 1fr;
+    gap: 1.5rem;
+  }
+
+  .portal-selector-column {
+    width: 100%;
+    max-width: 520px;
+    margin: 0 auto;
+  }
+
+  /* Cart & Checkout multi-column collapsing */
+  .cart-grid {
+    grid-template-columns: 1fr;
+    gap: 1.75rem;
+  }
+
+  .cart-summary-column {
+    position: static;
+  }
+
+  .checkout-grid {
+    grid-template-columns: 1fr;
+    gap: 1.75rem;
+  }
+
+  .checkout-summary-column {
+    position: static;
+  }
+}
+
+/* Responsive breakpoint — Tablets and Standard Mobile (≤768px) */
+@media (max-width: 768px) {
+  .page-container {
+    padding: 1.25rem 1rem;
+  }
+
+  /* Modal overlay & container */
+  .modal-overlay {
+    padding: 1rem 0.75rem;
+  }
+
+  .modal-container,
+  .modal-content,
+  .delete-account-modal {
+    margin: 0;
+    max-width: 100% !important;
+    width: 100%;
+    box-sizing: border-box;
+  }
+
+  .modal-container.backoffice-modal {
+    padding: 1.35rem 1rem;
+  }
+
+  /* Product Directory Card in Admin */
+  .product-directory-card {
+    flex-direction: column;
+    gap: 1rem;
+  }
+
+  .product-card-media {
+    width: 100%;
+    min-width: 100%;
+    height: 210px;
+  }
+
+  .product-meta-row {
+    gap: 0.85rem;
+  }
+
+  /* Metric KPI Grids */
+  .metrics-grid,
+  .admin-orders-metrics-grid,
+  .supplier-metrics-grid,
+  .admin-staff-metrics-grid {
+    grid-template-columns: repeat(2, 1fr) !important;
+    gap: 1rem;
+  }
+
+  .quick-actions-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 0.75rem;
+  }
+
+  /* Tables */
+  .supplier-table {
+    min-width: 640px !important;
+  }
+
+  /* Order details and invoice */
+  .invoice-body-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .invoice-paper-card {
+    padding: 1.5rem 1.25rem;
+  }
+
+  .hero-title {
+    font-size: 2.2rem;
+  }
+
+  .hero-subtitle {
+    font-size: 1rem;
+  }
+
+  .hero-buttons {
+    flex-wrap: wrap;
+  }
+
+  .btn-hero-primary,
+  .btn-hero-secondary {
+    font-size: 0.95rem;
+    padding: 0.75rem 1.3rem;
+  }
+
+  .page-header h1 {
+    font-size: 1.6rem;
+  }
+
+  .compact-auth-card {
+    padding: 1.25rem 1rem;
+  }
+
+  .password-management-content {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.75rem;
+  }
+
+  .saved-addresses-grid {
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  }
+}
+
+/* Responsive breakpoint — Mobile screens (≤640px) */
+@media (max-width: 640px) {
+  /* Cart Item 2-tier responsive grid layout */
+  .cart-item {
+    display: grid;
+    grid-template-columns: 72px 1fr auto;
+    grid-template-rows: auto auto;
+    gap: 0.65rem 0.85rem;
+    align-items: center;
+    padding: 1rem 0;
+    box-sizing: border-box;
+  }
+
+  .cart-item-img-wrapper {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+    width: 72px;
+    height: 72px;
+  }
+
+  .cart-item-details {
+    grid-column: 2;
+    grid-row: 1;
+    min-width: 0;
+  }
+
+  .btn-remove-item {
+    grid-column: 3;
+    grid-row: 1;
+    justify-self: end;
+    padding: 6px;
+  }
+
+  .cart-item-qty-wrap {
+    grid-column: 2;
+    grid-row: 2;
+  }
+
+  .cart-item-subtotal {
+    grid-column: 3;
+    grid-row: 2;
+    align-items: flex-end;
+    min-width: 0;
+  }
+
+  .summary-card {
+    padding: 1.25rem 1rem;
+  }
+
+  /* Checkout Step Cards */
+  .checkout-step-card,
+  .checkout-summary-card,
+  .checkout-action-box {
+    padding: 1.25rem 1rem;
+  }
+
+  .modal-form-grid-2,
+  .address-fields-grid {
+    grid-template-columns: 1fr;
+    gap: 0.75rem;
+  }
+
+  /* Metric grids collapse to 1 column */
+  .metrics-grid,
+  .admin-orders-metrics-grid,
+  .supplier-metrics-grid,
+  .admin-staff-metrics-grid {
+    grid-template-columns: 1fr !important;
+  }
+
+  .quick-actions-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .saved-addresses-grid {
+    grid-template-columns: 1fr;
+  }
+
+  /* Invoice Stepper Node scaling */
+  .invoice-stepper-track {
+    margin-top: 0.25rem;
+  }
+
+  .invoice-step-circle {
+    width: 26px;
+    height: 26px;
+    font-size: 0.72rem;
+    margin-bottom: 0.25rem;
+  }
+
+  .invoice-step-connector {
+    top: 13px;
+  }
+
+  .invoice-step-label {
+    font-size: 0.68rem;
+    line-height: 1.15;
+    word-break: break-word;
+    max-width: 60px;
+  }
+
+  /* Back-office Toolbars */
+  .inventory-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.75rem;
+  }
+
+  .toolbar-search-wrapper {
+    width: 100% !important;
+  }
+
+  .toolbar-controls {
+    width: 100%;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+}
+
+/* Responsive breakpoint — Small Mobile screens (≤480px) */
+@media (max-width: 480px) {
+  .page-container {
+    padding: 1rem 0.75rem;
+  }
+
+  .hero-title {
+    font-size: 1.75rem;
+  }
+
+  .hero-subtitle {
+    font-size: 0.92rem;
+  }
+
+  .btn-hero-primary,
+  .btn-hero-secondary {
+    font-size: 0.88rem;
+    padding: 0.65rem 1rem;
+    width: 100%;
+    justify-content: center;
+  }
+
+  .section-header h2 {
+    font-size: 1.5rem;
+  }
+
+  .product-grid {
+    grid-template-columns: 1fr;
+    gap: 1.25rem;
+  }
+
+  .features-strip {
+    grid-template-columns: 1fr;
+    padding: 0 0.75rem;
+  }
+
+  .product-card-actions {
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    width: 100%;
+  }
+
+  .product-card-actions button {
+    flex: 1;
+    justify-content: center;
+  }
+
+  /* Order history card */
+  .order-history-card {
+    padding: 1rem 0.85rem;
+  }
+
+  .order-card-top {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.5rem;
+  }
+
+  .order-card-bottom {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.75rem;
+  }
+
+  .order-card-actions-group {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .btn-order-view {
+    flex: 1;
+    justify-content: center;
+  }
+
+  /* Invoice Paper Card */
+  .invoice-paper-card {
+    padding: 1.15rem 0.85rem;
+  }
+
+  .invoice-brand-strip {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.75rem;
+  }
+
+  .invoice-title-block {
+    text-align: left;
+  }
+
+  .invoice-meta-bar {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.6rem;
+    padding: 0.75rem 0.85rem;
+  }
+
+  .invoice-meta-datetime,
+  .invoice-meta-badges {
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .account-detail-item {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.25rem;
+  }
+
+  .danger-zone-content {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.75rem;
+  }
+
+  .danger-zone-content button {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .form-row {
+    grid-template-columns: 1fr;
+  }
+
+  .bakery-footer {
+    padding: 2rem 1rem 1rem 1rem;
+  }
+}

@@ -1,0 +1,27 @@
+/* Pagination control for paged lists: layout only, reusing .btn-secondary .btn-sm and existing colours */
+.pagination-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 1.25rem;
+}
+
+.pagination-bar .btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+/* Same disabled treatment as .btn-danger:disabled */
+.pagination-bar .btn-secondary:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.pagination-status {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--color-text-muted);
+}

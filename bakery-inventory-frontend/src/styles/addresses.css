@@ -1,0 +1,485 @@
+/* ==========================================================================
+   Saved Addresses & Google Maps Location Picker
+   ========================================================================== */
+
+.saved-addresses-section {
+  margin-top: 1.5rem;
+}
+
+.address-section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.address-header-left {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.icon-emerald {
+  background-color: #ECFDF5;
+  color: #059669;
+}
+
+.btn-add-address {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-weight: 600;
+  padding: 0.5rem 1rem;
+}
+
+.address-alert {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.75rem 1rem;
+  border-radius: var(--radius-sm);
+  font-size: 0.9rem;
+}
+
+.addresses-loading-state {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  padding: 3rem 1rem;
+  color: var(--color-text-muted);
+}
+
+.empty-addresses-state {
+  text-align: center;
+  padding: 2.5rem 1.5rem;
+  background-color: #F9FAFB;
+  border-radius: var(--radius-md);
+  border: 1px dashed var(--color-border);
+}
+
+.empty-address-icon-circle {
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  background-color: #FEF3C7;
+  color: #D97706;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto 1rem auto;
+}
+
+.empty-addresses-state h4 {
+  font-size: 1.15rem;
+  margin-bottom: 0.4rem;
+  color: var(--color-dark);
+}
+
+.empty-addresses-state p {
+  color: var(--color-text-muted);
+  font-size: 0.9rem;
+  max-width: 420px;
+  margin: 0 auto 1.25rem auto;
+}
+
+.saved-addresses-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 1.25rem;
+  margin-top: 1rem;
+}
+
+.saved-address-card {
+  background: white;
+  border: 1.5px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  transition: all var(--transition-fast);
+}
+
+.saved-address-card:hover {
+  border-color: var(--color-primary-light);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+}
+
+.saved-address-card.is-default-card {
+  border-color: #059669;
+  background: #FAFDFA;
+}
+
+.address-card-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.address-label-badge-group {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.address-label-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.25rem 0.65rem;
+  border-radius: var(--radius-full);
+  background-color: #F3F4F6;
+  color: var(--color-dark);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.default-address-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.2rem 0.55rem;
+  border-radius: var(--radius-full);
+  background-color: #D1FAE5;
+  color: #047857;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.address-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.btn-address-action {
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border);
+  background: white;
+  color: var(--color-text-muted);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all var(--transition-fast);
+}
+
+.btn-address-action:hover {
+  background-color: #F3F4F6;
+  color: var(--color-dark);
+}
+
+.btn-address-action.text-danger:hover {
+  background-color: #FEE2E2;
+  color: #DC2626;
+  border-color: #FCA5A5;
+}
+
+.address-card-details {
+  flex: 1;
+  margin-bottom: 0.75rem;
+}
+
+.address-line {
+  font-size: 0.92rem;
+  font-weight: 500;
+  color: var(--color-dark);
+  margin-bottom: 0.3rem;
+  line-height: 1.4;
+}
+
+.address-landmark {
+  font-size: 0.82rem;
+  color: var(--color-text-muted);
+  margin-bottom: 0.3rem;
+}
+
+.address-city-state-pin {
+  font-size: 0.85rem;
+  color: var(--color-text-muted);
+}
+
+.address-card-footer {
+  border-top: 1px solid var(--color-border);
+  padding-top: 0.75rem;
+  margin-top: 0.5rem;
+}
+
+.btn-set-default {
+  background: transparent;
+  border: none;
+  color: var(--color-primary);
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.2rem 0;
+  transition: color var(--transition-fast);
+}
+
+.btn-set-default:hover {
+  color: var(--color-primary-hover);
+  text-decoration: underline;
+}
+
+/* Address Modal */
+.address-modal-content {
+  max-width: 680px;
+  width: 95%;
+  max-height: 90vh;
+  overflow-y: auto;
+  padding: 1.75rem;
+}
+
+.address-modal-form {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.address-section {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: 1.25rem;
+  background-color: #FCFDFD;
+  margin-bottom: 1.25rem;
+}
+
+.address-section-title {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--color-dark);
+  margin-bottom: 1rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.address-label-pills {
+  display: flex;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+
+.label-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.45rem 0.9rem;
+  border-radius: var(--radius-full);
+  border: 1.5px solid var(--color-border);
+  background: white;
+  color: var(--color-text-muted);
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.label-pill:hover {
+  border-color: var(--color-primary-light);
+  color: var(--color-primary);
+}
+
+.label-pill.active {
+  border-color: var(--color-primary);
+  background-color: #FEF3C7;
+  color: var(--color-primary-hover);
+}
+
+.address-fields-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr 185px;
+  gap: 0.85rem;
+}
+
+.address-fields-grid input,
+.address-fields-grid .form-control {
+  width: 100%;
+  padding: 0.6rem 0.75rem;
+  font-size: 0.88rem;
+  box-sizing: border-box;
+}
+
+.address-fields-grid input::placeholder,
+.address-fields-grid .form-control::placeholder {
+  font-size: 0.84rem;
+  color: var(--color-text-muted);
+  opacity: 0.85;
+}
+
+@media (max-width: 600px) {
+  .address-fields-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.default-address-checkbox-wrapper,
+.address-confirm-box {
+  background-color: #F8FAFC;
+  border: 1px solid #E2E8F0;
+  border-radius: var(--radius-sm);
+  padding: 0.85rem 1rem;
+}
+
+.checkbox-label,
+.confirm-checkbox-label {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 0.88rem;
+  font-weight: 500;
+  color: var(--color-dark);
+  cursor: pointer;
+}
+
+.checkbox-label input[type="checkbox"],
+.confirm-checkbox-label input[type="checkbox"] {
+  width: 17px;
+  height: 17px;
+  accent-color: var(--color-primary);
+  cursor: pointer;
+}
+
+.inline-icon {
+  display: inline;
+  vertical-align: middle;
+  margin-right: 0.3rem;
+}
+
+/* Google Map Location Picker */
+.google-map-location-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.places-new-autocomplete-container {
+  width: 100%;
+}
+
+.places-new-autocomplete-container gmp-place-autocomplete {
+  width: 100%;
+  display: block;
+}
+
+.search-input-container {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.search-input-icon {
+  position: absolute;
+  left: 0.85rem;
+  color: var(--color-text-muted);
+  pointer-events: none;
+}
+
+.location-search-input {
+  padding-left: 2.5rem !important;
+}
+
+.location-picker-tip {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.78rem;
+  color: var(--color-text-muted);
+  margin-top: 0.35rem;
+}
+
+.map-canvas-wrapper {
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+}
+
+.map-canvas {
+  width: 100%;
+  height: 220px;
+  background-color: #E5E7EB;
+}
+
+.location-confirm-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  padding: 0.6rem 0.85rem;
+  background-color: #F3F4F6;
+  border-radius: var(--radius-sm);
+}
+
+.selected-place-text {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--color-dark);
+}
+
+.btn-confirm-location {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.82rem;
+  font-weight: 600;
+  padding: 0.4rem 0.85rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-primary);
+  background: white;
+  color: var(--color-primary);
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.btn-confirm-location:hover {
+  background-color: var(--color-primary);
+  color: white;
+}
+
+.btn-confirm-location.confirmed {
+  background-color: #059669;
+  border-color: #059669;
+  color: white;
+}
+
+.location-picker-fallback {
+  background-color: #FFFBEB;
+  border: 1px solid #FCD34D;
+  border-radius: var(--radius-sm);
+  padding: 0.85rem 1rem;
+}
+
+.location-fallback-header {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+}
+
+.location-fallback-header strong {
+  font-size: 0.9rem;
+  color: #92400E;
+  display: block;
+}
+
+.location-fallback-header p {
+  font-size: 0.82rem;
+  color: #B45309;
+  margin-top: 0.2rem;
+}
+
+.delete-address-modal {
+  max-width: 460px;
+}

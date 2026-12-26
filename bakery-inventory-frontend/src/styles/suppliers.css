@@ -1,0 +1,183 @@
+/* ==========================================================================
+   SUPPLIER MANAGEMENT STYLES
+   ========================================================================== */
+
+.supplier-metrics-grid {
+  grid-template-columns: repeat(3, 1fr) !important;
+}
+
+@media (max-width: 900px) {
+  .supplier-metrics-grid {
+    grid-template-columns: 1fr !important;
+  }
+}
+
+.supplier-success-banner {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.85rem 1.25rem;
+  background-color: #ECFDF5;
+  border: 1px solid #A7F3D0;
+  border-radius: var(--radius-sm);
+  color: #065F46;
+  font-size: 0.9rem;
+  font-weight: 500;
+  margin-bottom: 1.5rem;
+  animation: slideDown 0.3s ease-out;
+}
+
+.banner-close-btn {
+  background: none;
+  border: none;
+  color: #047857;
+  cursor: pointer;
+  padding: 0.2rem;
+  border-radius: 4px;
+}
+
+.banner-close-btn:hover {
+  background-color: #D1FAE5;
+}
+
+.supplier-contact-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  color: var(--color-primary);
+  text-decoration: none;
+  font-size: 0.88rem;
+  white-space: nowrap;
+  max-width: 100%;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  transition: color var(--transition-fast);
+}
+
+.supplier-contact-link:hover {
+  color: var(--color-primary-hover);
+  text-decoration: underline;
+}
+
+.supplier-phone-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  color: var(--color-primary);
+  text-decoration: none;
+  font-size: 0.88rem;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  transition: color var(--transition-fast);
+}
+
+.supplier-phone-link:hover {
+  color: var(--color-primary-hover);
+  text-decoration: underline;
+}
+
+.supplier-address-cell {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.45rem;
+  font-size: 0.85rem;
+  color: var(--color-text-main);
+  line-height: 1.35;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+}
+
+.row-inactive-supplier {
+  background-color: #FDF2F2;
+  opacity: 0.88;
+}
+
+.row-inactive-supplier:hover {
+  background-color: #FEE2E2 !important;
+}
+
+/* Supplier Table Layout & Full Desktop Width Fit */
+.supplier-table {
+  width: 100% !important;
+  min-width: 100% !important;
+  table-layout: fixed !important;
+}
+
+.supplier-table th,
+.supplier-table td {
+  padding: 0.85rem 0.75rem;
+  vertical-align: middle;
+  box-sizing: border-box;
+}
+
+.supplier-table .product-cell {
+  min-width: 0;
+}
+
+.supplier-table .product-cell-name {
+  word-break: break-word;
+  overflow-wrap: anywhere;
+}
+
+.supplier-table .actions-cell {
+  white-space: nowrap;
+}
+
+.supplier-table .action-buttons-group {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-wrap: nowrap;
+}
+
+/* Action button consistency on supplier rows */
+.btn-supplier-edit {
+  height: 32px;
+  min-height: 32px;
+  max-height: 32px;
+  padding: 0 0.75rem;
+}
+
+.btn-supplier-toggle {
+  width: 96px;
+  min-width: 96px;
+  max-width: 96px;
+  height: 32px;
+  min-height: 32px;
+  max-height: 32px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  font-size: 0.78rem;
+  font-weight: 600;
+  box-sizing: border-box;
+}
+
+/* Modal Form 2-Column Grid */
+.modal-form-grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+}
+
+@media (max-width: 600px) {
+  .modal-form-grid-2 {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+}
+
+.field-error-text {
+  display: block;
+  font-size: 0.78rem;
+  color: var(--color-danger);
+  margin-top: 0.3rem;
+  font-weight: 500;
+}
+
+.input-error {
+  border-color: var(--color-danger) !important;
+  box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.15) !important;
+}
