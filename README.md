@@ -20,7 +20,7 @@ units, and every stock change is recorded.
 ![MySQL](https://img.shields.io/badge/MySQL-8-4479A1?style=for-the-badge&logo=mysql&logoColor=white)
 ![Redis](https://img.shields.io/badge/Redis-7-DC382D?style=for-the-badge&logo=redis&logoColor=white)
 ![Razorpay](https://img.shields.io/badge/Payments-Razorpay-0C2451?style=for-the-badge&logo=razorpay&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-230_passing-2EA44F?style=for-the-badge)
+![Tests](https://img.shields.io/badge/tests-243_passing-2EA44F?style=for-the-badge)
 
 [Features](#-features) ·
 [Engineering highlights](#-engineering-highlights) ·
@@ -420,8 +420,9 @@ cd bakery-inventory-frontend
 npm test
 ```
 
-84 tests cover the cart, session renewal, checkout and payment retries, delayed search, stock batches
-and history, the sales and waste page, and which pages each role can open. They need Node.js 22.12+ but no backend. Other checks:
+97 tests cover the cart, session renewal, checkout and payment retries, delayed search, stock batches
+and history, the sales and waste page, managing products, staff, orders and suppliers, and which pages
+each role can open. They need Node.js 22.12+ but no backend. Other checks:
 `npm run lint` and `npm run build`.
 
 ---
@@ -445,11 +446,12 @@ and history, the sales and waste page, and which pages each role can open. They 
 ├── bakery-inventory-frontend/           React + Vite app
 │   └── src/
 │       ├── api/                         Axios instance (auth header, session renewal)
-│       ├── components/                  shared UI (navbar, pagination, address picker…)
+│       ├── components/                  shared UI, and the dialogs and tables of the bigger pages
 │       ├── context/                     auth and cart state
 │       ├── hooks/                       storefront catalogue paging
 │       ├── pages/                       public, customer, inventory and admin pages
 │       ├── services/                    one module per API area
+│       ├── styles/                      the stylesheet, one file per area
 │       └── utils/                       errors, roles, paging and formatting helpers
 ├── Database/                            ER diagram and sample data
 ├── dummy_images/                        sample product photos

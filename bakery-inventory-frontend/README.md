@@ -129,7 +129,10 @@ src/
 │   ├── auth/      role sign-in form, password reset
 │   ├── charts/    revenue chart and its styles
 │   ├── common/    navbar, footer, pagination, protected route, select, error boundary
-│   └── products/  product card
+│   ├── orders/    order table, details, confirmations, status and payment badges
+│   ├── products/  product cards; product form, pictures and status dialogs
+│   ├── staff/     manager table; register, deactivate and delete dialogs
+│   └── suppliers/ supplier table, form and status dialog
 ├── context/       auth and cart state
 ├── hooks/         useProductCatalog: the storefront's server-side search and paging
 │                  useDelayedSearch: search text sent after a pause in typing
@@ -140,10 +143,11 @@ src/
 │   ├── reports/   sales and waste
 │   └── admin/     overview, orders, products, categories, users
 ├── services/      one module per API area
+├── styles/        the stylesheet, one file per area
 ├── test/          test setup and helpers
-├── utils/         API errors, roles, paging and formatting helpers
+├── utils/         API errors, roles, paging, formatting and address helpers
 ├── App.jsx        routes and role guards
-└── index.css      shared styles
+└── index.css      loads the files in styles/; their order matters, as later ones can override earlier ones
 ```
 
 Tests sit next to the file they cover, as `*.test.js` or `*.test.jsx`.

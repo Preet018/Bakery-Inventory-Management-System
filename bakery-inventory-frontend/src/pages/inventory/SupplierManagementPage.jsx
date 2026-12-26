@@ -1,118 +1,26 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { supplierService } from '../../services/supplierService';
-import { GoogleMapLocationPicker } from '../../components/address/GoogleMapLocationPicker';
 import { BackOfficeHeaderBadge } from '../../components/common/BackOfficeHeaderBadge';
 import Pagination from '../../components/common/Pagination';
+import { SupplierFormModal } from '../../components/suppliers/SupplierFormModal';
+import { SupplierStatusDialog } from '../../components/suppliers/SupplierStatusDialog';
+import { SuppliersTable } from '../../components/suppliers/SuppliersTable';
 import { pageContent, pageMeta } from '../../utils/paging';
-import { getErrorMessage, getFieldErrors } from '../../utils/apiError';
+import { getErrorMessage } from '../../utils/apiError';
 import {
   Truck,
   Plus,
   RefreshCw,
   X,
   ArrowLeft,
-  Mail,
-  Phone,
-  MapPin,
-  Edit2,
   CheckCircle2,
   XCircle,
   Search,
   AlertCircle,
   Building,
-  Factory,
-  Briefcase,
-  Store,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useDelayedSearch } from '../../hooks/useDelayedSearch';
-
-/**
- * Helper to parse existing supplier address string into structured fields
- */
-const parseExistingAddress = (rawAddress) => {
-  if (!rawAddress) return null;
-  const trimmed = rawAddress.trim();
-
-  // Check if stored as JSON
-  if (trimmed.startsWith('{') && trimmed.endsWith('}')) {
-    try {
-      const parsed = JSON.parse(trimmed);
-      const isStdLabel = ['Warehouse', 'Factory', 'Office', 'Store'].includes(parsed.label);
-      return {
-        addressLabel: isStdLabel ? parsed.label : (parsed.label ? 'Other' : 'Warehouse'),
-        customAddressLabel: isStdLabel ? '' : (parsed.label || ''),
-        addressLine: parsed.addressLine || '',
-        landmark: parsed.landmark || '',
-        city: parsed.city || '',
-        state: parsed.state || '',
-        postalCode: parsed.postalCode || '',
-        latitude: typeof parsed.latitude === 'number' ? parsed.latitude : 19.0760,
-        longitude: typeof parsed.longitude === 'number' ? parsed.longitude : 72.8777,
-      };
-    } catch {
-      // fallback to plain text parsing
-    }
-  }
-
-  let label = 'Warehouse';
-  let customLabel = '';
-  let content = trimmed;
-
-  // Extract [Label] if prefix exists
-  const labelMatch = content.match(/^\[(.*?)\]\s*/);
-  if (labelMatch) {
-    const extracted = labelMatch[1].trim();
-    if (['Warehouse', 'Factory', 'Office', 'Store'].includes(extracted)) {
-      label = extracted;
-    } else if (extracted) {
-      label = 'Other';
-      customLabel = extracted;
-    }
-    content = content.slice(labelMatch[0].length).trim();
-  }
-
-  // Extract PIN code if present
-  let postalCode = '';
-  const pinMatch = content.match(/(?:PIN|Pin|Postal Code|Postal|Zip)[:\s]*([0-9]{5,6})/i);
-  if (pinMatch) {
-    postalCode = pinMatch[1];
-    content = content.replace(pinMatch[0], '').trim();
-  }
-
-  // Extract Landmark if present
-  let landmark = '';
-  const lmMatch = content.match(/(?:Near|Opposite|Behind|Beside|Adj to|Near by|Landmark)[:\s]*([^,]+)/i);
-  if (lmMatch) {
-    landmark = lmMatch[0].trim();
-  }
-
-  const parts = content.split(',').map((p) => p.trim()).filter(Boolean);
-  let city = '';
-  let state = '';
-  let addressLine = content;
-
-  if (parts.length >= 3) {
-    state = parts[parts.length - 1];
-    city = parts[parts.length - 2];
-    addressLine = parts.slice(0, parts.length - 2).join(', ');
-  } else if (parts.length === 2) {
-    city = parts[1];
-    addressLine = parts[0];
-  }
-
-  return {
-    addressLabel: label,
-    customAddressLabel: customLabel,
-    addressLine: addressLine || trimmed,
-    landmark,
-    city,
-    state,
-    postalCode,
-    latitude: 19.0760,
-    longitude: 72.8777,
-  };
-};
 
 // Backend "active" filter for each status tab; ALL sends none.
 const STATUS_FILTER_ACTIVE = { ALL: undefined, ACTIVE: true, INACTIVE: false };
@@ -138,33 +46,13 @@ export const SupplierManagementPage = () => {
 
   const { searchText: searchTerm, setSearchText: setSearchTerm, appliedSearch } = useDelayedSearch(setPage);
 
-  // Modal State
-  const [modalOpen, setModalOpen] = useState(false);
-  const [modalMode, setModalMode] = useState('ADD'); // ADD | EDIT
-  const [selectedSupplier, setSelectedSupplier] = useState(null);
+  // Supplier form: { supplier } when open, with no supplier to add one
+  const [supplierForm, setSupplierForm] = useState(null);
 
   // Deactivate/Activate Confirmation Dialog
   const [confirmDialog, setConfirmDialog] = useState(null); // { supplier, action: 'activate' | 'deactivate' }
 
-  // Form State
-  const [formData, setFormData] = useState({
-    name: '',
-    email: '',
-    phone: '',
-    addressLabel: 'Warehouse',
-    customAddressLabel: '',
-    addressLine: '',
-    landmark: '',
-    city: '',
-    state: '',
-    postalCode: '',
-    latitude: 19.0760,
-    longitude: 72.8777,
-  });
-
-  const [formErrors, setFormErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
-  const [serverError, setServerError] = useState(null);
   const [pageError, setPageError] = useState(null);
   const [successBanner, setSuccessBanner] = useState(null);
   const [lastUpdated, setLastUpdated] = useState(null);
@@ -226,172 +114,15 @@ export const SupplierManagementPage = () => {
     setStatusFilter('ALL');
   };
 
-  // Open Add Modal
-  const handleOpenAddModal = () => {
-    setModalMode('ADD');
-    setSelectedSupplier(null);
-    setFormData({
-      name: '',
-      email: '',
-      phone: '',
-      addressLabel: 'Warehouse',
-      customAddressLabel: '',
-      addressLine: '',
-      landmark: '',
-      city: '',
-      state: '',
-      postalCode: '',
-      latitude: 19.0760,
-      longitude: 72.8777,
-    });
-    setFormErrors({});
-    setServerError(null);
-    setModalOpen(true);
-  };
+  const handleOpenAddModal = () => setSupplierForm({ supplier: null });
 
-  // Open Edit Modal
-  const handleOpenEditModal = (supplier) => {
-    setModalMode('EDIT');
-    setSelectedSupplier(supplier);
-    setFormErrors({});
-    setServerError(null);
+  const handleSaved = (message) => {
+    setSuccessBanner(message);
+    setSupplierForm(null);
+    fetchSuppliers();
 
-    const parsed = parseExistingAddress(supplier.address);
-    if (parsed) {
-      setFormData({
-        name: supplier.name || '',
-        email: supplier.email || '',
-        phone: supplier.phone || '',
-        addressLabel: parsed.addressLabel || 'Warehouse',
-        customAddressLabel: parsed.customAddressLabel || '',
-        addressLine: parsed.addressLine || '',
-        landmark: parsed.landmark || '',
-        city: parsed.city || '',
-        state: parsed.state || '',
-        postalCode: parsed.postalCode || '',
-        latitude: parsed.latitude || 19.0760,
-        longitude: parsed.longitude || 72.8777,
-      });
-    } else {
-      setFormData({
-        name: supplier.name || '',
-        email: supplier.email || '',
-        phone: supplier.phone || '',
-        addressLabel: 'Warehouse',
-        customAddressLabel: '',
-        addressLine: supplier.address || '',
-        landmark: '',
-        city: '',
-        state: '',
-        postalCode: '',
-        latitude: 19.0760,
-        longitude: 72.8777,
-      });
-    }
-
-    setModalOpen(true);
-  };
-
-  // Close Modal
-  const handleCloseModal = () => {
-    setModalOpen(false);
-    setSelectedSupplier(null);
-    setFormErrors({});
-    setServerError(null);
-  };
-
-  // Validate Form
-  const validateForm = () => {
-    const errors = {};
-    if (!formData.name.trim()) {
-      errors.name = 'Supplier/Company name is required';
-    }
-
-    if (formData.email.trim()) {
-      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-      if (!emailRegex.test(formData.email.trim())) {
-        errors.email = 'Please enter a valid email address';
-      }
-    }
-
-    if (formData.phone.trim()) {
-      const phoneClean = formData.phone.replace(/[\s\-()+]/g, '');
-      if (phoneClean.length < 7 || phoneClean.length > 15) {
-        errors.phone = 'Phone number must be between 7 and 15 digits';
-      }
-    }
-
-    if (formData.postalCode.trim()) {
-      if (!/^[0-9A-Za-z\s-]{3,10}$/.test(formData.postalCode.trim())) {
-        errors.postalCode = 'Please enter a valid postal/PIN code';
-      }
-    }
-
-    setFormErrors(errors);
-    return Object.keys(errors).length === 0;
-  };
-
-  // Save Supplier (Create / Update)
-  const handleSaveSupplier = async (e) => {
-    e.preventDefault();
-    setServerError(null);
-    setPageError(null);
-
-    if (!validateForm()) {
-      return;
-    }
-
-    setSubmitting(true);
-    try {
-      const activeLabel =
-        formData.addressLabel === 'Other'
-          ? (formData.customAddressLabel.trim() || 'Facility')
-          : formData.addressLabel;
-
-      const addressParts = [
-        formData.addressLine.trim(),
-        formData.landmark.trim() ? `Near ${formData.landmark.trim()}` : null,
-        formData.city.trim(),
-        formData.state.trim(),
-        formData.postalCode.trim() ? `PIN: ${formData.postalCode.trim()}` : null,
-      ].filter(Boolean);
-
-      const fullFormattedAddress = [
-        activeLabel ? `[${activeLabel}]` : null,
-        addressParts.join(', '),
-      ].filter(Boolean).join(' ');
-
-      const payload = {
-        name: formData.name.trim(),
-        email: formData.email.trim() || undefined,
-        phone: formData.phone.trim() || undefined,
-        address: fullFormattedAddress || undefined,
-      };
-
-      if (modalMode === 'ADD') {
-        await supplierService.createSupplier(payload);
-        setSuccessBanner(`Supplier "${payload.name}" registered successfully.`);
-      } else if (modalMode === 'EDIT' && selectedSupplier) {
-        await supplierService.updateSupplier(selectedSupplier.id, payload);
-        setSuccessBanner(`Supplier "${payload.name}" updated successfully.`);
-      }
-
-      handleCloseModal();
-      fetchSuppliers();
-
-      // Auto-hide success banner after 5s
-      setTimeout(() => setSuccessBanner(null), 5000);
-    } catch (err) {
-      console.error('Save supplier error:', err);
-      const msg = getErrorMessage(err, 'Failed to save supplier details. Please check the fields and try again.');
-      setServerError(msg);
-      const fields = getFieldErrors(err);
-      if (fields && Object.keys(fields).length > 0) {
-        setFormErrors((prev) => ({ ...prev, ...fields }));
-      }
-    } finally {
-      setSubmitting(false);
-    }
+    // Auto-hide success banner after 5s
+    setTimeout(() => setSuccessBanner(null), 5000);
   };
 
   // Trigger Activate / Deactivate
@@ -598,529 +329,34 @@ export const SupplierManagementPage = () => {
         </div>
       ) : (
         <>
-        <div className="table-responsive card inventory-table-card">
-          <div className="table-header-strip">
-            <span className="table-count-label">
-              Showing&nbsp;<strong>{filteredSuppliers.length}</strong>&nbsp;of&nbsp;<strong>{pageInfo.totalElements}</strong>&nbsp;registered suppliers
-            </span>
-          </div>
-
-          <table className="inventory-table supplier-table">
-            <thead>
-              <tr>
-                <th style={{ width: '6%' }}>ID</th>
-                <th style={{ width: '22%' }}>Supplier / Company</th>
-                <th style={{ width: '21%' }}>Contact Email</th>
-                <th style={{ width: '14%' }}>Phone</th>
-                <th style={{ width: '20%' }}>Address / Warehouse</th>
-                <th style={{ width: '8%' }}>Status</th>
-                <th style={{ width: '15%' }} className="actions-column-header">
-                  Actions
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {filteredSuppliers.map((sup) => {
-                const isActive = sup.isActive !== false;
-
-                return (
-                  <tr
-                    key={sup.id}
-                    className={`inventory-row ${!isActive ? 'row-inactive-supplier' : ''}`}
-                  >
-                    {/* ID */}
-                    <td>
-                      <span className="tx-id-badge">#{sup.id}</span>
-                    </td>
-
-                    {/* Supplier Name */}
-                    <td>
-                      <div className="product-cell">
-                        <span className="product-cell-name font-bold">
-                          {sup.name}
-                        </span>
-                      </div>
-                    </td>
-
-                    {/* Email */}
-                    <td>
-                      {sup.email ? (
-                        <a
-                          href={`mailto:${sup.email}`}
-                          className="supplier-contact-link"
-                          title="Send email"
-                        >
-                          <Mail size={13} />
-                          <span>{sup.email}</span>
-                        </a>
-                      ) : (
-                        <span className="text-muted">—</span>
-                      )}
-                    </td>
-
-                    {/* Phone */}
-                    <td>
-                      {sup.phone ? (
-                        <a
-                          href={`tel:${sup.phone}`}
-                          className="supplier-phone-link"
-                          title="Call supplier"
-                        >
-                          <Phone size={13} />
-                          <span>{sup.phone}</span>
-                        </a>
-                      ) : (
-                        <span className="text-muted">—</span>
-                      )}
-                    </td>
-
-                    {/* Address */}
-                    <td>
-                      {sup.address ? (
-                        <div className="supplier-address-cell">
-                          <MapPin size={13} className="text-muted" style={{ flexShrink: 0, marginTop: '3px' }} />
-                          <span>{sup.address}</span>
-                        </div>
-                      ) : (
-                        <span className="text-muted">—</span>
-                      )}
-                    </td>
-
-                    {/* Status Badge */}
-                    <td>
-                      <span
-                        className={`stock-badge-table ${
-                          isActive ? 'badge-optimal' : 'badge-out'
-                        }`}
-                      >
-                        {isActive ? (
-                          <>
-                            <CheckCircle2 size={13} /> Active
-                          </>
-                        ) : (
-                          <>
-                            <XCircle size={13} /> Inactive
-                          </>
-                        )}
-                      </span>
-                    </td>
-
-                    {/* Actions */}
-                    <td className="actions-cell">
-                      <div className="action-buttons-group">
-                        <button
-                          onClick={() => handleOpenEditModal(sup)}
-                          className="btn-sm btn-secondary btn-supplier-edit"
-                          title="Edit supplier details"
-                        >
-                          <Edit2 size={12} style={{ marginRight: '4px' }} /> Edit
-                        </button>
-
-                        {isActive ? (
-                          <button
-                            onClick={() =>
-                              setConfirmDialog({
-                                supplier: sup,
-                                action: 'deactivate',
-                              })
-                            }
-                            className="btn-sm btn-danger btn-supplier-toggle"
-                            title="Deactivate supplier"
-                          >
-                            Deactivate
-                          </button>
-                        ) : (
-                          <button
-                            onClick={() =>
-                              setConfirmDialog({
-                                supplier: sup,
-                                action: 'activate',
-                              })
-                            }
-                            className="btn-sm btn-success btn-supplier-toggle"
-                            title="Activate supplier"
-                          >
-                            Activate
-                          </button>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-        <Pagination page={page} totalPages={pageInfo.totalPages} onPageChange={setPage} />
+          <SuppliersTable
+            suppliers={filteredSuppliers}
+            total={pageInfo.totalElements}
+            onEdit={(supplier) => setSupplierForm({ supplier })}
+            onToggleStatus={(supplier, action) => setConfirmDialog({ supplier, action })}
+          />
+          <Pagination page={page} totalPages={pageInfo.totalPages} onPageChange={setPage} />
         </>
       )}
 
-      {/* ===================================================
-          ADD / EDIT SUPPLIER MODAL
-          =================================================== */}
-      {modalOpen && (
-        <div className="modal-overlay" onClick={handleCloseModal}>
-          <div
-            className="modal-container card backoffice-modal supplier-modal-container"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="modal-header">
-              <div className="modal-header-info">
-                <div className="modal-header-icon-title">
-                  <Truck className="text-primary" size={20} />
-                  <h3>
-                    {modalMode === 'ADD'
-                      ? 'Register New Supplier'
-                      : `Edit Supplier #${selectedSupplier?.id}`}
-                  </h3>
-                </div>
-                <p className="modal-subtitle">
-                  {modalMode === 'ADD'
-                    ? 'Add vendor details and structured warehouse address for ingredient purchases'
-                    : `Update contact, procurement details, and warehouse address for ${selectedSupplier?.name}`}
-                </p>
-              </div>
-              <button
-                onClick={handleCloseModal}
-                className="modal-close-btn"
-                aria-label="Close modal"
-              >
-                <X size={20} />
-              </button>
-            </div>
-
-            {serverError && (
-              <div className="error-alert">
-                <AlertCircle size={16} />
-                <span>{serverError}</span>
-              </div>
-            )}
-
-            <form onSubmit={handleSaveSupplier} className="modal-form">
-              {/* Supplier Name */}
-              <div className="form-group">
-                <label htmlFor="supplier-name-input">
-                  Supplier / Company Name *
-                </label>
-                <input
-                  id="supplier-name-input"
-                  type="text"
-                  required
-                  placeholder="e.g. Royal Mills & Grain Supply"
-                  value={formData.name}
-                  onChange={(e) => {
-                    setFormData({ ...formData, name: e.target.value });
-                    if (formErrors.name) {
-                      setFormErrors({ ...formErrors, name: null });
-                    }
-                  }}
-                  className={formErrors.name ? 'input-error' : ''}
-                  autoFocus
-                />
-                {formErrors.name && (
-                  <span className="field-error-text">{formErrors.name}</span>
-                )}
-              </div>
-
-              {/* Email & Phone Grid */}
-              <div className="modal-form-grid-2">
-                <div className="form-group">
-                  <label htmlFor="supplier-email-input">Email Address</label>
-                  <input
-                    id="supplier-email-input"
-                    name="email"
-                    type="email"
-                    autoComplete="email"
-                    placeholder="orders@supplier.com"
-                    value={formData.email}
-                    onChange={(e) => {
-                      setFormData({ ...formData, email: e.target.value });
-                      if (formErrors.email) {
-                        setFormErrors({ ...formErrors, email: null });
-                      }
-                    }}
-                    className={formErrors.email ? 'input-error' : ''}
-                  />
-                  {formErrors.email && (
-                    <span className="field-error-text">{formErrors.email}</span>
-                  )}
-                </div>
-
-                <div className="form-group">
-                  <label htmlFor="supplier-phone-input">Phone Number</label>
-                  <input
-                    id="supplier-phone-input"
-                    type="text"
-                    placeholder="+91 9876543210"
-                    value={formData.phone}
-                    onChange={(e) =>
-                      setFormData({ ...formData, phone: e.target.value })
-                    }
-                  />
-                </div>
-              </div>
-
-              {/* Structured Address Section */}
-              <div className="address-section supplier-address-section">
-                <h4 className="address-section-title">
-                  <MapPin size={15} className="text-primary" style={{ display: 'inline', verticalAlign: 'middle', marginRight: '0.35rem' }} />
-                  Warehouse & Address Details
-                </h4>
-
-                {/* Address Label Pills */}
-                <div className="form-group mb-3">
-                  <label className="form-label">Address Label *</label>
-                  <div className="address-label-pills">
-                    <button
-                      type="button"
-                      className={`label-pill ${formData.addressLabel === 'Warehouse' ? 'active' : ''}`}
-                      onClick={() => setFormData({ ...formData, addressLabel: 'Warehouse' })}
-                    >
-                      <Building size={14} />
-                      <span>Warehouse</span>
-                    </button>
-                    <button
-                      type="button"
-                      className={`label-pill ${formData.addressLabel === 'Factory' ? 'active' : ''}`}
-                      onClick={() => setFormData({ ...formData, addressLabel: 'Factory' })}
-                    >
-                      <Factory size={14} />
-                      <span>Factory</span>
-                    </button>
-                    <button
-                      type="button"
-                      className={`label-pill ${formData.addressLabel === 'Office' ? 'active' : ''}`}
-                      onClick={() => setFormData({ ...formData, addressLabel: 'Office' })}
-                    >
-                      <Briefcase size={14} />
-                      <span>Office</span>
-                    </button>
-                    <button
-                      type="button"
-                      className={`label-pill ${formData.addressLabel === 'Store' ? 'active' : ''}`}
-                      onClick={() => setFormData({ ...formData, addressLabel: 'Store' })}
-                    >
-                      <Store size={14} />
-                      <span>Store</span>
-                    </button>
-                    <button
-                      type="button"
-                      className={`label-pill ${formData.addressLabel === 'Other' ? 'active' : ''}`}
-                      onClick={() => setFormData({ ...formData, addressLabel: 'Other' })}
-                    >
-                      <MapPin size={14} />
-                      <span>Other</span>
-                    </button>
-                  </div>
-
-                  {formData.addressLabel === 'Other' && (
-                    <input
-                      type="text"
-                      className="form-control mt-2"
-                      placeholder="e.g. Distribution Hub, Flour Mill, Cold Storage"
-                      value={formData.customAddressLabel}
-                      onChange={(e) => setFormData({ ...formData, customAddressLabel: e.target.value })}
-                      maxLength={30}
-                    />
-                  )}
-                </div>
-
-                {/* Google Places Autocomplete & Map */}
-                <div className="form-group address-picker-form-group mb-3">
-                  <GoogleMapLocationPicker
-                    initialLatitude={formData.latitude}
-                    initialLongitude={formData.longitude}
-                    onLocationSelect={(loc) => {
-                      setFormData((prev) => ({
-                        ...prev,
-                        addressLine: loc.addressLine || prev.addressLine,
-                        city: loc.city || prev.city,
-                        state: loc.state || prev.state,
-                        postalCode: loc.postalCode || prev.postalCode,
-                        latitude: typeof loc.latitude === 'number' ? loc.latitude : prev.latitude,
-                        longitude: typeof loc.longitude === 'number' ? loc.longitude : prev.longitude,
-                      }));
-                    }}
-                  />
-                </div>
-
-                {/* House / Flat / Block No., Street & Area */}
-                <div className="form-group mb-3">
-                  <label htmlFor="supplier-address-line" className="form-label">
-                    House / Flat / Block No., Street & Area
-                  </label>
-                  <input
-                    id="supplier-address-line"
-                    type="text"
-                    className="form-control"
-                    placeholder="e.g. Unit 4, Plot 12, Industrial Estate, Andheri East"
-                    value={formData.addressLine}
-                    onChange={(e) => setFormData({ ...formData, addressLine: e.target.value })}
-                    maxLength={255}
-                  />
-                </div>
-
-                {/* Landmark (Optional) */}
-                <div className="form-group mb-3">
-                  <label htmlFor="supplier-landmark" className="form-label">
-                    Landmark (Optional)
-                  </label>
-                  <input
-                    id="supplier-landmark"
-                    type="text"
-                    className="form-control"
-                    placeholder="e.g. Near Metro Station, Behind Container Depot"
-                    value={formData.landmark}
-                    onChange={(e) => setFormData({ ...formData, landmark: e.target.value })}
-                    maxLength={255}
-                  />
-                </div>
-
-                {/* City, State, PIN Code Grid */}
-                <div className="address-fields-grid">
-                  <div className="form-group">
-                    <label htmlFor="supplier-city" className="form-label">City</label>
-                    <input
-                      id="supplier-city"
-                      type="text"
-                      className="form-control"
-                      placeholder="e.g. Mumbai"
-                      value={formData.city}
-                      onChange={(e) => setFormData({ ...formData, city: e.target.value })}
-                      maxLength={100}
-                    />
-                  </div>
-
-                  <div className="form-group">
-                    <label htmlFor="supplier-state" className="form-label">State</label>
-                    <input
-                      id="supplier-state"
-                      type="text"
-                      className="form-control"
-                      placeholder="e.g. Maharashtra"
-                      value={formData.state}
-                      onChange={(e) => setFormData({ ...formData, state: e.target.value })}
-                      maxLength={100}
-                    />
-                  </div>
-
-                  <div className="form-group">
-                    <label htmlFor="supplier-postal-code" className="form-label">PIN Code</label>
-                    <input
-                      id="supplier-postal-code"
-                      type="text"
-                      className="form-control"
-                      placeholder="6-digit PIN Code"
-                      value={formData.postalCode}
-                      onChange={(e) => setFormData({ ...formData, postalCode: e.target.value.replace(/\D/g, '').slice(0, 6) })}
-                      maxLength={6}
-                    />
-                  </div>
-                </div>
-              </div>
-
-              <div className="modal-actions">
-                <button
-                  type="button"
-                  onClick={handleCloseModal}
-                  className="btn-secondary"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  className="btn-primary"
-                >
-                  {submitting
-                    ? 'Saving...'
-                    : modalMode === 'ADD'
-                    ? 'Register Supplier'
-                    : 'Save Changes'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+      {/* Dialogs */}
+      {supplierForm && (
+        <SupplierFormModal
+          supplier={supplierForm.supplier}
+          onClose={() => setSupplierForm(null)}
+          onSaveStart={() => setPageError(null)}
+          onSaved={handleSaved}
+        />
       )}
 
-      {/* ===================================================
-          CONFIRMATION DIALOG (ACTIVATE / DEACTIVATE)
-          =================================================== */}
       {confirmDialog && (
-        <div className="modal-overlay" onClick={() => setConfirmDialog(null)}>
-          <div
-            className="modal-container card confirmation-modal"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="modal-header">
-              <div className="modal-header-icon-title">
-                {confirmDialog.action === 'deactivate' ? (
-                  <XCircle className="text-danger" size={22} />
-                ) : (
-                  <CheckCircle2 className="text-success" size={22} />
-                )}
-                <h3>
-                  {confirmDialog.action === 'deactivate'
-                    ? 'Deactivate Supplier?'
-                    : 'Activate Supplier?'}
-                </h3>
-              </div>
-              <button
-                onClick={() => setConfirmDialog(null)}
-                className="modal-close-btn"
-                aria-label="Close dialog"
-              >
-                <X size={20} />
-              </button>
-            </div>
-
-            <div className="confirmation-modal-body">
-              <p>
-                {confirmDialog.action === 'deactivate' ? (
-                  <>
-                    Are you sure you want to deactivate{' '}
-                    <strong>{confirmDialog.supplier?.name}</strong>?
-                    Deactivated suppliers will be marked as inactive in the directory.
-                  </>
-                ) : (
-                  <>
-                    Are you sure you want to activate{' '}
-                    <strong>{confirmDialog.supplier?.name}</strong>?
-                    Active suppliers are available for stock purchasing and procurement.
-                  </>
-                )}
-              </p>
-            </div>
-
-            <div className="modal-actions">
-              <button
-                type="button"
-                onClick={() => setConfirmDialog(null)}
-                className="btn-secondary"
-                disabled={submitting}
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={handleToggleStatus}
-                className={
-                  confirmDialog.action === 'deactivate'
-                    ? 'btn-danger'
-                    : 'btn-success'
-                }
-                disabled={submitting}
-              >
-                {submitting
-                  ? 'Processing...'
-                  : confirmDialog.action === 'deactivate'
-                  ? 'Yes, Deactivate'
-                  : 'Yes, Activate'}
-              </button>
-            </div>
-          </div>
-        </div>
+        <SupplierStatusDialog
+          supplier={confirmDialog.supplier}
+          action={confirmDialog.action}
+          submitting={submitting}
+          onConfirm={handleToggleStatus}
+          onClose={() => setConfirmDialog(null)}
+        />
       )}
     </div>
   );
