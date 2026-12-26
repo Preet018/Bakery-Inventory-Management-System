@@ -20,7 +20,7 @@ units, and every stock change is recorded.
 ![MySQL](https://img.shields.io/badge/MySQL-8-4479A1?style=for-the-badge&logo=mysql&logoColor=white)
 ![Redis](https://img.shields.io/badge/Redis-7-DC382D?style=for-the-badge&logo=redis&logoColor=white)
 ![Razorpay](https://img.shields.io/badge/Payments-Razorpay-0C2451?style=for-the-badge&logo=razorpay&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-180_passing-2EA44F?style=for-the-badge)
+![Tests](https://img.shields.io/badge/tests-185_passing-2EA44F?style=for-the-badge)
 
 [Features](#-features) ·
 [Engineering highlights](#-engineering-highlights) ·
@@ -57,7 +57,7 @@ units, and every stock change is recorded.
 - Move orders through **Placed → Confirmed → Preparing → Ready → Delivered**
 - Stock in, adjust, record damage, return to supplier
 - Low-stock and out-of-stock alerts against a minimum level per product
-- Full stock history, searchable and filterable by type
+- Full stock history showing who made each change, searchable and filterable by type
 - Supplier directory with activate / deactivate
 
 </td>
@@ -152,7 +152,7 @@ concurrency test showed `REPEATABLE READ` let six buyers through for two units i
 <summary><b>Clean data layer</b></summary>
 <br />
 
-- **Schema:** versioned with **Flyway** (V1 to V7), with Hibernate set to `validate` only.
+- **Schema:** versioned with **Flyway** (V1 to V8), with Hibernate set to `validate` only.
 - **Timestamps:** stored as UTC `Instant`s, with an injected `Clock` for testable time.
 - **Temporary data:** no temporary tables and no scheduled cleanup jobs; short-lived state lives in
   Redis with TTLs.
@@ -288,7 +288,7 @@ Let Flyway build the schema; never create the tables yourself.
    ```bash
    mysql -u <user> -p -e "DROP DATABASE bakery_inventory;"
    ```
-2. Start the backend once. Flyway recreates `bakery_inventory` and applies every migration (V1–V7),
+2. Start the backend once. Flyway recreates `bakery_inventory` and applies every migration (V1–V8),
    and the admin account is created from `ADMIN_USERNAME`, `ADMIN_EMAIL` and `ADMIN_PASSWORD`.
 3. Optionally load the sample data (see above):
    ```bash
@@ -298,7 +298,7 @@ Let Flyway build the schema; never create the tables yourself.
 
 > [!WARNING]
 > Don't build the database with `Database/db_bakery-inventory.sql`. Flyway would find tables with no
-> migration history, treat them as the original V1 schema and fail while re-applying V2–V7
+> migration history, treat them as the original V1 schema and fail while re-applying V2–V8
 > (`Unknown table 'bakery_inventory.otp_verification'`). If that happens, follow the steps above.
 </details>
 
@@ -373,9 +373,10 @@ cd bakery-inventory-backend
 ./mvnw clean test
 ```
 
-114 tests cover:
+118 tests cover:
 - checkout and stock holds, including a concurrent-buyers test
 - payments and refunds
+- who made each stock change, even after their account is deleted
 - sessions and token rotation
 - what each role can and can't access
 - query counts for every list
@@ -392,8 +393,9 @@ cd bakery-inventory-frontend
 npm test
 ```
 
-66 tests cover the cart, session renewal, checkout and payment retries, delayed search, and which pages
-each role can open. They need Node.js 22.12+ but no backend. Other checks: `npm run lint` and `npm run build`.
+67 tests cover the cart, session renewal, checkout and payment retries, delayed search, stock history,
+and which pages each role can open. They need Node.js 22.12+ but no backend. Other checks:
+`npm run lint` and `npm run build`.
 
 ---
 
@@ -411,7 +413,7 @@ each role can open. They need Node.js 22.12+ but no backend. Other checks: `npm 
 │   │   ├── repository/                  Spring Data repositories and queries
 │   │   ├── security/                    JWT, role annotations, token store, rate limiter
 │   │   └── service/                     business logic
-│   ├── src/main/resources/db/migration/ Flyway migrations V1–V7
+│   ├── src/main/resources/db/migration/ Flyway migrations V1–V8
 │   └── src/test/                        unit and integration tests
 ├── bakery-inventory-frontend/           React + Vite app
 │   └── src/

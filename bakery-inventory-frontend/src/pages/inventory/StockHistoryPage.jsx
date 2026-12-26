@@ -266,7 +266,7 @@ export const StockHistoryPage = () => {
           <Search size={16} className="search-icon" />
           <input
             type="text"
-            placeholder="Search by product, transaction ID (#1), or remarks..."
+            placeholder="Search by product, transaction ID (#1), user, or remarks..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="search-field"
@@ -370,7 +370,8 @@ export const StockHistoryPage = () => {
                 <th style={{ minWidth: '220px' }}>Product</th>
                 <th style={{ minWidth: '180px' }}>Transaction Type</th>
                 <th style={{ minWidth: '120px' }}>Quantity</th>
-                <th style={{ minWidth: '260px' }}>Remarks / Details</th>
+                <th style={{ minWidth: '130px' }}>Changed By</th>
+                <th style={{ minWidth: '240px' }}>Remarks / Details</th>
               </tr>
             </thead>
             <tbody>
@@ -420,6 +421,13 @@ export const StockHistoryPage = () => {
                       >
                         {tx.formattedQuantity}{' '}
                         <span className="unit-label">units</span>
+                      </span>
+                    </td>
+
+                    {/* Who made the change; older rows were saved without it */}
+                    <td>
+                      <span className="tx-remarks-text">
+                        {tx.changedBy || <span className="text-muted">Not recorded</span>}
                       </span>
                     </td>
 
