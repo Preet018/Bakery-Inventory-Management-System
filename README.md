@@ -335,6 +335,11 @@ Frontend (`bakery-inventory-frontend/.env`, see its [`.env.example`](bakery-inve
 
 ## 📡 API overview
 
+With the backend running, **[Swagger UI](http://localhost:8080/swagger-ui.html)** lists every endpoint and
+lets you try it. For endpoints that need a signed-in user, call `POST /api/auth/login`, copy the
+`accessToken` from the response, and paste it into **Authorize**. The raw OpenAPI document is at
+`/v3/api-docs`.
+
 All list endpoints are paged: `?page=0&size=20&sort=field,asc` (at most 100 per page). Responses use
 `{ "content": [...], "page": { "size", "number", "totalElements", "totalPages" } }`.
 
