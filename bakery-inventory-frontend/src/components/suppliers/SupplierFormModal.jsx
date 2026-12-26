@@ -5,6 +5,9 @@ import { supplierService } from '../../services/supplierService';
 import { getErrorMessage, getFieldErrors } from '../../utils/apiError';
 import { EMPTY_ADDRESS, formatSupplierAddress, parseSupplierAddress } from '../../utils/supplierAddress';
 
+/** The 10 digits the server expects, from any common way of writing them ("+91 98765-43210"). */
+const normalizePhone = (phone) => phone.replace(/[\s\-()+]/g, '').replace(/^(?:91|0)(?=\d{10}$)/, '');
+
 const initialForm = (supplier) => ({
   name: supplier?.name || '',
   email: supplier?.email || '',
@@ -37,15 +40,14 @@ export const SupplierFormModal = ({ supplier, onClose, onSaveStart, onSaved }) =
     }
 
     if (formData.phone.trim()) {
-      const phoneClean = formData.phone.replace(/[\s\-()+]/g, '');
-      if (phoneClean.length < 7 || phoneClean.length > 15) {
-        errors.phone = 'Phone number must be between 7 and 15 digits';
+      if (!/^[6-9]\d{9}$/.test(normalizePhone(formData.phone))) {
+        errors.phone = 'Phone number must be a valid 10-digit mobile number';
       }
     }
 
     if (formData.postalCode.trim()) {
-      if (!/^[0-9A-Za-z\s-]{3,10}$/.test(formData.postalCode.trim())) {
-        errors.postalCode = 'Please enter a valid postal/PIN code';
+      if (!/^\d{6}$/.test(formData.postalCode.trim())) {
+        errors.postalCode = 'PIN code must be 6 digits';
       }
     }
 
@@ -67,7 +69,7 @@ export const SupplierFormModal = ({ supplier, onClose, onSaveStart, onSaved }) =
       const payload = {
         name: formData.name.trim(),
         email: formData.email.trim() || undefined,
-        phone: formData.phone.trim() || undefined,
+        phone: normalizePhone(formData.phone) || undefined,
         address: formatSupplierAddress(formData) || undefined,
       };
 
@@ -186,10 +188,17 @@ export const SupplierFormModal = ({ supplier, onClose, onSaveStart, onSaved }) =
                 type="text"
                 placeholder="+91 9876543210"
                 value={formData.phone}
-                onChange={(e) =>
-                  setFormData({ ...formData, phone: e.target.value })
-                }
+                onChange={(e) => {
+                  setFormData({ ...formData, phone: e.target.value });
+                  if (formErrors.phone) {
+                    setFormErrors({ ...formErrors, phone: null });
+                  }
+                }}
+                className={formErrors.phone ? 'input-error' : ''}
               />
+              {formErrors.phone && (
+                <span className="field-error-text">{formErrors.phone}</span>
+              )}
             </div>
           </div>
 
@@ -342,12 +351,20 @@ export const SupplierFormModal = ({ supplier, onClose, onSaveStart, onSaved }) =
                 <input
                   id="supplier-postal-code"
                   type="text"
-                  className="form-control"
+                  className={`form-control ${formErrors.postalCode ? 'input-error' : ''}`}
                   placeholder="6-digit PIN Code"
                   value={formData.postalCode}
-                  onChange={(e) => setFormData({ ...formData, postalCode: e.target.value.replace(/\D/g, '').slice(0, 6) })}
+                  onChange={(e) => {
+                    setFormData({ ...formData, postalCode: e.target.value.replace(/\D/g, '').slice(0, 6) });
+                    if (formErrors.postalCode) {
+                      setFormErrors({ ...formErrors, postalCode: null });
+                    }
+                  }}
                   maxLength={6}
                 />
+                {formErrors.postalCode && (
+                  <span className="field-error-text">{formErrors.postalCode}</span>
+                )}
               </div>
             </div>
           </div>

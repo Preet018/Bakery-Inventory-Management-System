@@ -76,6 +76,28 @@ it('takes the stored address apart for editing', async () => {
   }));
 });
 
+it('says which field stops a supplier from being saved', async () => {
+  const create = vi.spyOn(supplierService, 'createSupplier').mockResolvedValue({});
+  await open();
+
+  fireEvent.click(button('Add Supplier'));
+  type(/Company Name/, 'Fresh Dairy');
+  type('Phone Number', '12345');
+  type('PIN Code', '411');
+  fireEvent.click(button('Register Supplier'));
+  expect(screen.getByText('Phone number must be a valid 10-digit mobile number')).toBeInTheDocument();
+  expect(screen.getByText('PIN code must be 6 digits')).toBeInTheDocument();
+  expect(create).not.toHaveBeenCalled();
+
+  type('Phone Number', '+91 98765-43210');
+  type('PIN Code', '411001');
+  expect(document.querySelector('.field-error-text')).toBeNull();
+  fireEvent.click(button('Register Supplier'));
+
+  await screen.findByText('Supplier "Fresh Dairy" registered successfully.');
+  expect(create).toHaveBeenCalledWith(expect.objectContaining({ phone: '9876543210' }));
+});
+
 it('deactivates a supplier after asking', async () => {
   const deactivate = vi.spyOn(supplierService, 'deactivateSupplier').mockResolvedValue({});
   await open();

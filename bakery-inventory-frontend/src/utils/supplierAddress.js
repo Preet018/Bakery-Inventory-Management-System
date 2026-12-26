@@ -7,6 +7,9 @@
 const DEFAULT_LATITUDE = 19.0760;
 const DEFAULT_LONGITUDE = 72.8777;
 
+// A part of the address that starts with one of these is its landmark
+const LANDMARK = /^(?:Near by|Near|Opposite|Behind|Beside|Adj to|Landmark)\b/i;
+
 const STANDARD_LABELS = ['Warehouse', 'Factory', 'Office', 'Store'];
 
 export const EMPTY_ADDRESS = {
@@ -72,17 +75,19 @@ export const parseSupplierAddress = (rawAddress) => {
     content = content.replace(pinMatch[0], '').trim();
   }
 
-  // Extract Landmark if present
-  let landmark = '';
-  const lmMatch = content.match(/(?:Near|Opposite|Behind|Beside|Adj to|Near by|Landmark)[:\s]*([^,]+)/i);
-  if (lmMatch) {
-    landmark = lmMatch[0].trim();
-  }
+  const allParts = content.split(',').map((p) => p.trim()).filter(Boolean);
 
-  const parts = content.split(',').map((p) => p.trim()).filter(Boolean);
+  // Take the landmark out of the rest. Addresses saved by earlier versions can hold it several times
+  // ("Near Metro, Near Near Metro"), so repeats are dropped.
+  const landmarks = allParts
+    .filter((p) => LANDMARK.test(p))
+    .map((p) => p.replace(/^(?:Near\s+)+(?=(?:Near by|Near|Opposite|Behind|Beside|Adj to|Landmark)\b)/i, ''));
+  const landmark = [...new Set(landmarks)].join(', ');
+
+  const parts = allParts.filter((p) => !LANDMARK.test(p));
   let city = '';
   let state = '';
-  let addressLine = content;
+  let addressLine = parts.join(', ');
 
   if (parts.length >= 3) {
     state = parts[parts.length - 1];
@@ -96,7 +101,7 @@ export const parseSupplierAddress = (rawAddress) => {
   return {
     addressLabel: label,
     customAddressLabel: customLabel,
-    addressLine: addressLine || trimmed,
+    addressLine,
     landmark,
     city,
     state,
@@ -112,10 +117,11 @@ export const formatSupplierAddress = (form) => {
     form.addressLabel === 'Other'
       ? (form.customAddressLabel.trim() || 'Facility')
       : form.addressLabel;
+  const landmark = form.landmark.trim();
 
   const parts = [
     form.addressLine.trim(),
-    form.landmark.trim() ? `Near ${form.landmark.trim()}` : null,
+    landmark && !LANDMARK.test(landmark) ? `Near ${landmark}` : landmark,
     form.city.trim(),
     form.state.trim(),
     form.postalCode.trim() ? `PIN: ${form.postalCode.trim()}` : null,
