@@ -84,6 +84,9 @@ public interface CustomerOrderRepository extends JpaRepository<CustomerOrder, In
                                @Param("textId") Integer textId,
                                Pageable pageable);
 
+    @Query("SELECT o FROM CustomerOrder o JOIN FETCH o.user LEFT JOIN FETCH o.payment WHERE o.id = :orderId")
+    Optional<CustomerOrder> findWithUserAndPaymentById(@Param("orderId") Integer orderId);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("""
             SELECT o

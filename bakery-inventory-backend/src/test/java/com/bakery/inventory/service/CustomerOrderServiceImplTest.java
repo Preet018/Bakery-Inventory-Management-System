@@ -242,7 +242,7 @@ class CustomerOrderServiceImplTest {
         assertEquals(OrderStatus.CANCELLED, order.getOrderStatus());
         assertEquals(PaymentStatus.REQUIRES_REFUND, payment.getPaymentStatus());
         verify(inventoryService).restockCancelledOrder(order);
-        verify(eventPublisher).publishEvent(new RefundRequestedEvent(500));
+        verify(eventPublisher).publishEvent(new RefundRequestedEvent(500, OrderEmail.Type.CANCELLED));
         verifyNoInteractions(paymentService);
     }
 

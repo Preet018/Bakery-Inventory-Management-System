@@ -180,9 +180,16 @@ public class PaymentServiceImpl implements PaymentService {
     @Transactional
     public void processWebhookRefundProcessed(String razorpayPaymentId) {
         paymentRepository.findIdByProviderPaymentId(razorpayPaymentId).map(this::findForUpdate).ifPresent(payment -> {
+            // Usually refundPayment has recorded it already, and the customer knows.
+            if (payment.getPaymentStatus() == PaymentStatus.REFUNDED) {
+                return;
+            }
+
             payment.setPaymentStatus(PaymentStatus.REFUNDED);
             payment.setUpdatedAt(clock.instant());
             paymentRepository.save(payment);
+
+            eventPublisher.publishEvent(new OrderEmail(payment.getOrder().getId(), OrderEmail.Type.REFUNDED));
         });
     }
 
@@ -286,7 +293,7 @@ public class PaymentServiceImpl implements PaymentService {
         paymentRepository.save(payment);
         customerOrderRepository.save(order);
 
-        eventPublisher.publishEvent(new RefundRequestedEvent(order.getId()));
+        eventPublisher.publishEvent(new RefundRequestedEvent(order.getId(), OrderEmail.Type.PAID_TOO_LATE));
 
         throw new PaymentRefundRequiredException(
                 "Your payment was received, but order #" + order.getId()

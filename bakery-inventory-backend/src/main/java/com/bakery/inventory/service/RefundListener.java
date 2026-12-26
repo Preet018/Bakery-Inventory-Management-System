@@ -16,6 +16,7 @@ import org.springframework.transaction.event.TransactionalEventListener;
 public class RefundListener {
 
     private final PaymentService paymentService;
+    private final OrderEmailSender orderEmailSender;
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void onRefundRequested(RefundRequestedEvent event) {
@@ -24,5 +25,8 @@ public class RefundListener {
         } catch (RuntimeException exception) {
             log.error("Refund for order {} failed; payment stays REQUIRES_REFUND: {}", event.orderId(), exception.getMessage());
         }
+
+        // After the attempt, so one email can say both that the order is cancelled and how the refund went.
+        orderEmailSender.send(new OrderEmail(event.orderId(), event.reason()));
     }
 }

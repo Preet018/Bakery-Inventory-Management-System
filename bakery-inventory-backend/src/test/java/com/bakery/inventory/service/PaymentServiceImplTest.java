@@ -305,7 +305,7 @@ class PaymentServiceImplTest {
         assertEquals("pay_1", payment.getProviderPaymentId());
         assertEquals(OrderStatus.CANCELLED, order.getOrderStatus());
         verify(paymentRepository).save(payment);
-        verify(eventPublisher).publishEvent(new RefundRequestedEvent(100));
+        verify(eventPublisher).publishEvent(new RefundRequestedEvent(100, OrderEmail.Type.PAID_TOO_LATE));
     }
 
     @Test
@@ -318,7 +318,7 @@ class PaymentServiceImplTest {
 
         assertEquals(PaymentStatus.REQUIRES_REFUND, payment.getPaymentStatus());
         verify(inventoryService, never()).sellOrderStock(any());
-        verify(eventPublisher).publishEvent(new RefundRequestedEvent(100));
+        verify(eventPublisher).publishEvent(new RefundRequestedEvent(100, OrderEmail.Type.PAID_TOO_LATE));
     }
 
     @Test

@@ -273,6 +273,12 @@ public class CustomerOrderServiceImpl implements CustomerOrderService {
 
                 CustomerOrder updatedOrder = customerOrderRepository.save(order);
 
+                if (newStatus == OrderStatus.CONFIRMED) {
+                        eventPublisher.publishEvent(new OrderEmail(id, OrderEmail.Type.CONFIRMED));
+                } else if (newStatus == OrderStatus.READY) {
+                        eventPublisher.publishEvent(new OrderEmail(id, OrderEmail.Type.READY));
+                }
+
                 return mapToResponse(updatedOrder);
         }
 
@@ -314,7 +320,7 @@ public class CustomerOrderServiceImpl implements CustomerOrderService {
                 if (payment != null && payment.getPaymentStatus() == PaymentStatus.PAID) {
                         payment.setPaymentStatus(PaymentStatus.REQUIRES_REFUND);
                         payment.setUpdatedAt(clock.instant());
-                        eventPublisher.publishEvent(new RefundRequestedEvent(order.getId()));
+                        eventPublisher.publishEvent(new RefundRequestedEvent(order.getId(), OrderEmail.Type.CANCELLED));
                 }
 
                 return mapToResponse(customerOrderRepository.save(order));

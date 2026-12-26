@@ -20,7 +20,7 @@ units, and every stock change is recorded.
 ![MySQL](https://img.shields.io/badge/MySQL-8-4479A1?style=for-the-badge&logo=mysql&logoColor=white)
 ![Redis](https://img.shields.io/badge/Redis-7-DC382D?style=for-the-badge&logo=redis&logoColor=white)
 ![Razorpay](https://img.shields.io/badge/Payments-Razorpay-0C2451?style=for-the-badge&logo=razorpay&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-221_passing-2EA44F?style=for-the-badge)
+![Tests](https://img.shields.io/badge/tests-230_passing-2EA44F?style=for-the-badge)
 
 [Features](#-features) ·
 [Engineering highlights](#-engineering-highlights) ·
@@ -47,6 +47,7 @@ units, and every stock change is recorded.
 - Pay with Razorpay: credit card, debit card or net banking
 - Order history with a progress tracker
 - Cancel before baking starts, with an automatic refund for paid orders
+- Emails when an order is confirmed, ready, or cancelled and refunded
 - Reset password; delete account with an emailed code
 
 </td>
@@ -114,8 +115,12 @@ concurrency test showed `REPEATABLE READ` let six buyers through for two units i
 - If a payment arrives for an order that can no longer be fulfilled, the order is cancelled and the
   refund is issued **after the database commit** (`@TransactionalEventListener(AFTER_COMMIT)`), so a
   rollback can never leave a refund without a matching record.
+- The browser and the webhook often confirm the same payment at once. The payment and order rows are
+  locked before they are read, so the second one sees the first one's result.
 - Webhook events are de-duplicated in Redis, and failures return 500 so Razorpay retries.
   `refund.processed` marks the payment `REFUNDED`.
+- Order emails go out after the commit and on another thread, so a slow or broken mail server can't
+  delay or undo an order.
 </details>
 
 <details>
@@ -335,7 +340,7 @@ variables work too). See [`.env.example`](bakery-inventory-backend/.env.example)
 | `ADMIN_USERNAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` | ✅ | Creates the single admin account on first start |
 | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` | ✅ | Razorpay API keys (use test mode locally) |
 | `RAZORPAY_WEBHOOK_SECRET` | ✅ | Verifies webhooks sent to `POST /api/webhooks/razorpay` |
-| `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD` | ✅ | SMTP for one-time codes |
+| `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD` | ✅ | SMTP for one-time codes and order emails |
 | `BAKERY_TIME_ZONE` | | Decides which day it is for expiry dates; default `Asia/Kolkata` |
 | `CORS_ALLOWED_ORIGINS` | | Comma-separated; defaults to `http://localhost:5173,http://127.0.0.1:5173` |
 | `REFRESH_COOKIE_SECURE` | | `true` by default; browsers accept secure cookies on `localhost` |
@@ -392,10 +397,11 @@ cd bakery-inventory-backend
 ./mvnw clean test
 ```
 
-137 tests cover:
+146 tests cover:
 - checkout and stock holds, including a concurrent-buyers test
 - stock batches: earliest expiry first, expired stock not sold, write-offs
-- payments and refunds
+- payments and refunds, including two confirmations or a cancellation at the same moment
+- order emails, and that a broken mail server never affects an order
 - sales and waste reports, counted on the bakery's own calendar day
 - who made each stock change, even after their account is deleted
 - sessions and token rotation
